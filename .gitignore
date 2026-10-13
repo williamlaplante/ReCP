@@ -1,0 +1,13 @@
+# paper is kept out of this repo
+paper/
+
+# Python
+__pycache__/
+*.pyc
+
+# scratch
+nohup.out
+claude-tests/
+
+# macOS
+.DS_Store
