@@ -19,6 +19,7 @@ Outputs, in experiments/E1/output/ (rewritten after every dataset, so partial ru
 The printed tables: RMSE and coverage, mean (s.e.) over seeds, one column per (method, hyperparameters).
 
 Run:  python experiments/E1/exp1c.py
+      python experiments/E1/exp1c.py --only DFD-CP "DFD-CP (forward)"    reruns those only, keeping R-INLA's results.
 """
 import os
 import sys
@@ -30,7 +31,7 @@ import numpy as np
 import pandas as pd
 
 import exp1a
-from exp1a import Bins, hat_basis, truths, OUT, available, simulate, run_one, score, save, warm_up
+from exp1a import Bins, hat_basis, truths, OUT, available, simulate, run_one, score, save, warm_up, only, kept
 from data import exposure
 from inference import DFDCP, DFDCPForward
 
@@ -66,12 +67,14 @@ def best_fit(cls, bins, basis, y, rate_true, seed):
 # ---------------------------------------------------------------- run
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    references = available(["R-INLA (eb)"])
+    todo, keep = only(["R-INLA (eb)"] + list(dfd_methods))
+    references = available([m for m in todo if m.startswith("R-INLA")])
+    dfd_methods = {m: cls for m, cls in dfd_methods.items() if m in todo}
     warm_up(list(dfd_methods) + references)
 
     bins, basis = Bins(exp1a.n_bins), hat_basis(exp1a.n_bins + 1)
     keys = ["truth", "events_per_bin", "hyper"]
-    rows = []
+    rows = kept("exp1c", references + list(dfd_methods)) if keep else []
     for truth in truths:
         for epb in events_per_bin:
             for seed in seeds:

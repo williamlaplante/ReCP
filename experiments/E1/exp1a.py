@@ -13,6 +13,7 @@ Outputs, in experiments/E1/output/ (rewritten after every fit, so partial runs a
 Look at them with view_run.ipynb.
 
 Run:  python experiments/E1/exp1a.py
+      python experiments/E1/exp1a.py --only DFD-CP    reruns DFD-CP only, keeping the other methods' results.
 """
 import os
 import sys
@@ -52,6 +53,25 @@ METRICS = ["time_compute", "time_total", "RMSE", "NLPD", "coverage", "cov_low", 
 
 
 # ---------------------------------------------------------------- helpers (shared with exp1b.py)
+def only(methods):
+    """Command-line option --only <method> ...: rerun only these methods, keeping the other methods' earlier results.
+    Returns the methods to run and whether earlier results are kept."""
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--only", nargs="+", choices=list(methods), help="methods to (re)run; the others' results are kept")
+    args = ap.parse_args()
+    return (list(args.only), True) if args.only else (list(methods), False)
+
+
+def kept(name, todo):
+    """Rows of <name>_runs.csv for the methods not rerun (empty if there is no earlier file)."""
+    path = os.path.join(OUT, f"{name}_runs.csv")
+    if not os.path.exists(path):
+        return []
+    old = pd.read_csv(path)
+    return old[~old["method"].isin(todo)].to_dict("records")
+
+
 def available(methods):
     """Drop the R-INLA methods if R is not installed."""
     if shutil.which("Rscript") is None:
@@ -137,11 +157,12 @@ def warm_up(methods):
 # ---------------------------------------------------------------- run
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    methods = available(methods)
+    todo, keep = only(methods)
+    methods = available(todo)
     warm_up(methods)
 
     bins, basis = Bins(n_bins), hat_basis(n_bins + 1)
-    rows = []
+    rows = kept("exp1a", methods) if keep else []
     for truth in truths:
         for epb in events_per_bin:
             for seed in seeds:

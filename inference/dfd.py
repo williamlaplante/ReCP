@@ -1,12 +1,15 @@
-"""DFD-CP v2.2: Cox process with a Gaussian field on the offset inverse relative intensity, DFD generalised posterior.
+"""DFD-CP v2.3: Cox process with a Gaussian field on the offset inverse relative intensity, DFD generalised posterior.
 (v1, plug-in weights with two solves, is archived in archive/dfd_v1.py.)
 
 Model:      y_k ~ Pois(Lambda_k),  Lambda_k = e_k r_k,  r_k = lambda_k / lambda_bar = 1 / z_k - c,
             z = A theta,  0 < z_k <= 1/c,  theta ~ N(mu0 1, Q^{-1}),  mu0 = 1 / (1 + c)  (flat intensity: r = 1),
             Q = Q_t(rho) ⊗ alpha Q0(kappa),  range = sqrt(8) / kappa,  sigma^2 = 1 / (4 pi kappa^2 alpha).
             c >= 0 is an offset in the link: c z = expit(log c - log r), log-like for r near c, inverse for r >> c.
-            Default c = median relative intensity, on blocks of bins with expected count >= 10 (median_rate),
-            so it stays right when most bins are empty.  c = 0 gives the plain inverse link.
+            Default c = typical relative intensity (typical_rate): the geometric mean, over blocks of bins with
+            expected count >= 10, of the block relative intensity (Y_b + 1/2) / E_b.  The link is a logistic function
+            of log r centred at log c, so c is set to the average log relative intensity; the half count keeps empty
+            blocks finite, so that c > 0 even when most of the region is empty (v2.3; v2.2 used the median, which is 0
+            when more than half of the blocks are empty).  c = 0 gives the plain inverse link.
 Loss:       DFD of the superposed count y_k + w_k,  w_k ~ Pois(c e_k) independent  (mean e_k / z_k, Poisson superposition),
             averaged over w_k (closed form, the loss is quadratic in the count)  ->  Gaussian site on z_k:
             tau_k = 2 beta_k [(y_k + c e_k)^2 + c e_k] / e_k^2,    nu_k = 2 beta_k (y_k + c e_k + 1) / e_k.
@@ -18,7 +21,8 @@ Tuning:     binomial thinning  y_tr ~ Bin(y, q),  y_te = y - y_tr  (independent 
             Maximise  S(psi) + log pi(psi),  S = sum_k Y'_k log L'_k - L'_k  (held-out superposed counts),
             Y'_k = y_te_k + c (1-q) e_k,  L'_k = (1-q) e_k / z_k(y_tr),
             psi = (log range, log sigma[, atanh rho]),  pi = PC priors on (range, sigma) as in R-INLA.
-            L-BFGS with the exact gradient of S by the adjoint method (one extra solve per split);
+            L-BFGS with the exact gradient of S by the adjoint method (one extra solve per split), started at
+            sigma = 0.5 and at sigma = 2 (keeping the better optimum: S can have several local optima, v2.3);
             range >= half the node spacing (v2.2; was 2 node spacings, where L-BFGS could stall on very clustered data).
 Spread:     theta_s = P^{-1} (b + R eps_1 + A^T (sqrt(tau) ⊙ eps_2)) ~ N(m, P^{-1}),  Q = R R^T  (perturb-and-solve);
             intervals from the marginal of z_k truncated to (0, 1/c] (closed-form quantiles), mapped by r = 1/z - c.
@@ -74,10 +78,10 @@ def beta_offset(Lam, c, e):
     return 2 * (Lp + Lp**2) / e**2 / (4 * var)
 
 
-def median_rate(y, e, bins, min_count=10):
-    """Median relative intensity, on blocks of b x b bins (b smallest with b^2 mean(e) >= min_count), so that it does
-    not collapse to 0 when most bins are empty (fine grids, sparse data).  y, e: (T, K); bins with e = 0 are ignored.
-    Per block: sum y / sum e;  the median is taken over all blocks and time steps."""
+def typical_rate(y, e, bins, min_count=10):
+    """Typical relative intensity: the geometric mean, over blocks of b x b bins (b smallest with b^2 mean(e) >= min_count),
+    of the block relative intensity (Y_b + 1/2) / E_b.  y, e: (T, K); bins with e = 0 are ignored; blocks over all
+    time steps.  The half count keeps empty blocks finite, so the result is > 0 even when most blocks are empty."""
     y, e = np.atleast_2d(y), np.atleast_2d(e)
     n1, n2 = bins.n1, bins.n2
     b = max(1, int(np.ceil(np.sqrt(min_count / e[e > 0].mean()))))
@@ -86,7 +90,7 @@ def median_rate(y, e, bins, min_count=10):
     Ys = np.concatenate([block(yt) for yt in y])
     Es = np.concatenate([block(et) for et in e])
     keep = Es > 0
-    return float(np.median(Ys[keep] / Es[keep]))
+    return float(np.exp(np.mean(np.log((Ys[keep] + 0.5) / Es[keep]))))
 
 
 poisson_logpmf = predictive.poisson_logpmf
@@ -104,12 +108,12 @@ def ar1(T, rho):
 
 
 class DFDCP:
-    version = "v2.2"
+    version = "v2.3"
 
     def __init__(self, basis, bins, q=0.8, n_splits=1, seed=0, n_samples=500,
-                 prior_range=(0.05, 0.05), prior_sigma=(2.0, 0.05), c="median", mu0=None, m_quad=2):
+                 prior_range=(0.05, 0.05), prior_sigma=(2.0, 0.05), c="typical", mu0=None, m_quad=2):
         """q: thinning probability (train fraction).  n_splits: thinning splits averaged in the score.
-        c: link offset, "median" (median relative intensity on blocks of bins, set in fit; see median_rate)
+        c: link offset, "typical" (typical relative intensity on blocks of bins, set in fit; see typical_rate)
            or a number >= 0 (0 = plain inverse link).
         mu0: prior mean of z (None: 1 / (1 + c), the value at flat intensity).
         prior_range = (r0, a): P(range < r0) = a.  prior_sigma = (s0, a): P(sigma > s0) = a  (R-INLA's defaults here).
@@ -202,12 +206,12 @@ class DFDCP:
             grad += [lam @ (D @ (self.mu0 - s.m)) for D in dQ]
         return S / len(Y_tr), grad / len(Y_tr)
 
-    def tune(self, Y_tr, Y_te, range0=None, sigma0=0.5, rho0=0.5):
-        """L-BFGS-B on psi, minimising -(S + log pi) per bin."""
+    def tune(self, Y_tr, Y_te, range0=None, sigma0=(0.5, 2.0), rho0=0.5):
+        """L-BFGS-B on psi, minimising -(S + log pi) per bin, from each starting sigma in sigma0; keeps the best."""
         x0, x1, y0, y1 = self.bins.extent
         diam = np.hypot(x1 - x0, y1 - y0)
         h = max(x1 - x0, y1 - y0) / (max(self.basis.shape) - 1)                 # node spacing
-        psi0 = [np.log(0.2 * diam if range0 is None else range0), np.log(sigma0)]
+        psi0 = [np.log(0.2 * diam if range0 is None else range0), 0.0]
         bounds = [(np.log(0.5 * h), np.log(10 * diam)), (np.log(0.01), np.log(10.0))]   # range >= half a node spacing
         if self.T > 1:
             psi0, bounds = psi0 + [np.arctanh(rho0)], bounds + [(-3.0, 3.0)]
@@ -218,11 +222,17 @@ class DFDCP:
             lp, dlp = self.log_prior(psi)
             return -(S + lp) / n, -(dS + dlp) / n
 
-        self.opt = minimize(fun, np.array(psi0), jac=True, method="L-BFGS-B", bounds=bounds)
-        return self.opt.x
+        best = None
+        for s0 in np.atleast_1d(sigma0):
+            psi0[1] = np.log(s0)
+            opt = minimize(fun, np.array(psi0), jac=True, method="L-BFGS-B", bounds=bounds)
+            if best is None or opt.fun < best.fun:
+                best = opt
+        self.opt = best
+        return best.x
 
     # ---------------------------------------------------------------- end-to-end
-    def fit(self, y, range0=None, sigma0=0.5, rho0=0.5, psi=None):
+    def fit(self, y, range0=None, sigma0=(0.5, 2.0), rho0=0.5, psi=None):
         """y: (K,) or (T, K) counts.  Set c, tune (range, sigma[, rho]), then the posterior at those values.
         psi: fixed (log range, log sigma[, atanh rho]) instead of tuning."""
         t0 = time.time()
@@ -235,8 +245,8 @@ class DFDCP:
         self.At = sp.kron(sp.identity(self.T), self.A).tocsr() if self.T > 1 else self.A
 
         # Link offset and prior mean
-        if self.c_arg == "median":
-            self.c = median_rate(self.y.reshape(self.T, -1), self.e.reshape(self.T, -1), self.bins)
+        if self.c_arg == "typical":
+            self.c = typical_rate(self.y.reshape(self.T, -1), self.e.reshape(self.T, -1), self.bins)
         else:
             self.c = float(self.c_arg)
         self.mu0 = 1.0 / (1.0 + self.c) if self.mu0_arg is None else float(self.mu0_arg)

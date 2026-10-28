@@ -1,0 +1,400 @@
+1. Checks of the implementation
+  a. stationarity:  |Q (m - mu 1) - A^T (y - e A m)| / |A^T y| = 2.3e-16  (should be ~1e-12)
+  b. sites (tau, nu) = (e, y) and weights beta = 1 / (2 e):  ok
+  c. perturb-and-solve / exact variance of u_k (4000 draws):  mean 0.999, range [0.931, 1.049]  (should be ~1, Monte Carlo sd ~0.022)
+  inverse     3.5 events/bin seed 0:  largest score difference with the stored E1 run 1.9e-15
+  lgcp       35.0 events/bin seed 3:  largest score difference with the stored E1 run 8.9e-16
+  lgcp      350.0 events/bin seed 7:  largest score difference with the stored E1 run 8.9e-15
+
+2. Comparison on the E1a datasets (R-INLA: stored)
+inverse     3.5/bin seed  0  Stein              time    0.65s  RMSE 0.131  NLPD 1.994  coverage 0.943
+inverse     3.5/bin seed  0  DFD-CP             time    0.54s  RMSE 0.124  NLPD 1.983  coverage 0.973
+inverse     3.5/bin seed  0  DFD-CP (forward)   time    0.52s  RMSE 0.234  NLPD 2.095  coverage 0.961
+inverse     3.5/bin seed  1  Stein              time    0.74s  RMSE 0.201  NLPD 1.848  coverage 0.933
+inverse     3.5/bin seed  1  DFD-CP             time    0.78s  RMSE 0.165  NLPD 1.818  coverage 0.985
+inverse     3.5/bin seed  1  DFD-CP (forward)   time    0.52s  RMSE 0.467  NLPD 2.098  coverage 0.970
+inverse     3.5/bin seed  2  Stein              time    0.60s  RMSE 0.168  NLPD 1.931  coverage 0.944
+inverse     3.5/bin seed  2  DFD-CP             time    0.77s  RMSE 0.141  NLPD 1.899  coverage 0.976
+inverse     3.5/bin seed  2  DFD-CP (forward)   time    0.48s  RMSE 0.373  NLPD 2.209  coverage 0.982
+inverse     3.5/bin seed  3  Stein              time    0.74s  RMSE 0.148  NLPD 1.956  coverage 0.951
+inverse     3.5/bin seed  3  DFD-CP             time    0.90s  RMSE 0.125  NLPD 1.928  coverage 0.994
+inverse     3.5/bin seed  3  DFD-CP (forward)   time    0.49s  RMSE 0.255  NLPD 2.084  coverage 0.971
+inverse     3.5/bin seed  4  Stein              time    0.72s  RMSE 0.207  NLPD 1.911  coverage 0.962
+inverse     3.5/bin seed  4  DFD-CP             time    0.80s  RMSE 0.172  NLPD 1.890  coverage 0.996
+inverse     3.5/bin seed  4  DFD-CP (forward)   time    0.59s  RMSE 0.497  NLPD 2.167  coverage 0.983
+inverse     3.5/bin seed  5  Stein              time    0.71s  RMSE 0.204  NLPD 1.938  coverage 0.947
+inverse     3.5/bin seed  5  DFD-CP             time    0.86s  RMSE 0.167  NLPD 1.909  coverage 0.992
+inverse     3.5/bin seed  5  DFD-CP (forward)   time    0.47s  RMSE 0.422  NLPD 2.198  coverage 0.972
+inverse     3.5/bin seed  6  Stein              time    0.74s  RMSE 0.186  NLPD 1.896  coverage 0.951
+inverse     3.5/bin seed  6  DFD-CP             time    0.77s  RMSE 0.145  NLPD 1.866  coverage 0.985
+inverse     3.5/bin seed  6  DFD-CP (forward)   time    0.47s  RMSE 0.403  NLPD 2.112  coverage 0.977
+inverse     3.5/bin seed  7  Stein              time    0.51s  RMSE 0.127  NLPD 1.987  coverage 0.919
+inverse     3.5/bin seed  7  DFD-CP             time    0.63s  RMSE 0.122  NLPD 1.978  coverage 0.968
+inverse     3.5/bin seed  7  DFD-CP (forward)   time    0.54s  RMSE 0.247  NLPD 2.065  coverage 0.966
+inverse     3.5/bin seed  8  Stein              time    0.70s  RMSE 0.232  NLPD 1.739  coverage 0.934
+inverse     3.5/bin seed  8  DFD-CP             time    0.54s  RMSE 0.192  NLPD 1.723  coverage 0.977
+inverse     3.5/bin seed  8  DFD-CP (forward)   time    0.58s  RMSE 0.433  NLPD 1.902  coverage 0.969
+inverse     3.5/bin seed  9  Stein              time    0.81s  RMSE 0.178  NLPD 2.011  coverage 0.962
+inverse     3.5/bin seed  9  DFD-CP             time    0.87s  RMSE 0.142  NLPD 1.985  coverage 0.979
+inverse     3.5/bin seed  9  DFD-CP (forward)   time    0.47s  RMSE 0.317  NLPD 2.177  coverage 0.980
+inverse     3.5/bin seed 10  Stein              time    0.65s  RMSE 0.210  NLPD 1.856  coverage 0.939
+inverse     3.5/bin seed 10  DFD-CP             time    0.55s  RMSE 0.164  NLPD 1.829  coverage 0.979
+inverse     3.5/bin seed 10  DFD-CP (forward)   time    0.58s  RMSE 0.470  NLPD 2.088  coverage 0.978
+inverse     3.5/bin seed 11  Stein              time    0.73s  RMSE 0.193  NLPD 1.966  coverage 0.942
+inverse     3.5/bin seed 11  DFD-CP             time    0.78s  RMSE 0.152  NLPD 1.936  coverage 0.983
+inverse     3.5/bin seed 11  DFD-CP (forward)   time    0.44s  RMSE 0.362  NLPD 2.172  coverage 0.981
+inverse     3.5/bin seed 12  Stein              time    0.72s  RMSE 0.175  NLPD 1.974  coverage 0.966
+inverse     3.5/bin seed 12  DFD-CP             time    0.90s  RMSE 0.136  NLPD 1.949  coverage 0.990
+inverse     3.5/bin seed 12  DFD-CP (forward)   time    0.49s  RMSE 0.348  NLPD 2.183  coverage 0.980
+inverse     3.5/bin seed 13  Stein              time    0.71s  RMSE 0.185  NLPD 1.893  coverage 0.950
+inverse     3.5/bin seed 13  DFD-CP             time    0.80s  RMSE 0.138  NLPD 1.856  coverage 0.982
+inverse     3.5/bin seed 13  DFD-CP (forward)   time    0.55s  RMSE 0.431  NLPD 2.183  coverage 0.984
+inverse     3.5/bin seed 14  Stein              time    0.77s  RMSE 0.200  NLPD 1.858  coverage 0.948
+inverse     3.5/bin seed 14  DFD-CP             time    0.87s  RMSE 0.151  NLPD 1.821  coverage 0.988
+inverse     3.5/bin seed 14  DFD-CP (forward)   time    0.55s  RMSE 0.420  NLPD 2.055  coverage 0.977
+inverse     3.5/bin seed 15  Stein              time    0.65s  RMSE 0.211  NLPD 1.901  coverage 0.945
+inverse     3.5/bin seed 15  DFD-CP             time    0.75s  RMSE 0.175  NLPD 1.877  coverage 0.988
+inverse     3.5/bin seed 15  DFD-CP (forward)   time    0.64s  RMSE 0.462  NLPD 2.144  coverage 0.975
+inverse     3.5/bin seed 16  Stein              time    0.64s  RMSE 0.156  NLPD 1.982  coverage 0.958
+inverse     3.5/bin seed 16  DFD-CP             time    0.89s  RMSE 0.133  NLPD 1.968  coverage 0.974
+inverse     3.5/bin seed 16  DFD-CP (forward)   time    0.47s  RMSE 0.313  NLPD 2.164  coverage 0.987
+inverse     3.5/bin seed 17  Stein              time    0.70s  RMSE 0.157  NLPD 1.903  coverage 0.965
+inverse     3.5/bin seed 17  DFD-CP             time    0.86s  RMSE 0.128  NLPD 1.878  coverage 0.971
+inverse     3.5/bin seed 17  DFD-CP (forward)   time    0.46s  RMSE 0.412  NLPD 2.152  coverage 0.983
+inverse     3.5/bin seed 18  Stein              time    0.70s  RMSE 0.211  NLPD 1.864  coverage 0.946
+inverse     3.5/bin seed 18  DFD-CP             time    0.81s  RMSE 0.174  NLPD 1.842  coverage 0.985
+inverse     3.5/bin seed 18  DFD-CP (forward)   time    0.52s  RMSE 0.487  NLPD 2.124  coverage 0.973
+inverse     3.5/bin seed 19  Stein              time    0.75s  RMSE 0.148  NLPD 1.981  coverage 0.947
+inverse     3.5/bin seed 19  DFD-CP             time    0.84s  RMSE 0.127  NLPD 1.959  coverage 0.977
+inverse     3.5/bin seed 19  DFD-CP (forward)   time    0.50s  RMSE 0.282  NLPD 2.136  coverage 0.965
+inverse    35.0/bin seed  0  Stein              time    0.73s  RMSE 0.071  NLPD 3.255  coverage 0.941
+inverse    35.0/bin seed  0  DFD-CP             time    0.88s  RMSE 0.064  NLPD 3.223  coverage 0.958
+inverse    35.0/bin seed  0  DFD-CP (forward)   time    0.46s  RMSE 0.107  NLPD 3.366  coverage 0.972
+inverse    35.0/bin seed  1  Stein              time    0.73s  RMSE 0.117  NLPD 3.194  coverage 0.943
+inverse    35.0/bin seed  1  DFD-CP             time    0.77s  RMSE 0.087  NLPD 3.074  coverage 0.982
+inverse    35.0/bin seed  1  DFD-CP (forward)   time    0.54s  RMSE 0.198  NLPD 3.290  coverage 0.921
+inverse    35.0/bin seed  2  Stein              time    0.79s  RMSE 0.099  NLPD 3.232  coverage 0.952
+inverse    35.0/bin seed  2  DFD-CP             time    0.92s  RMSE 0.076  NLPD 3.140  coverage 0.974
+inverse    35.0/bin seed  2  DFD-CP (forward)   time    0.50s  RMSE 0.172  NLPD 3.359  coverage 0.941
+inverse    35.0/bin seed  3  Stein              time    0.84s  RMSE 0.091  NLPD 3.300  coverage 0.948
+inverse    35.0/bin seed  3  DFD-CP             time    0.92s  RMSE 0.068  NLPD 3.182  coverage 0.973
+inverse    35.0/bin seed  3  DFD-CP (forward)   time    0.46s  RMSE 0.160  NLPD 3.443  coverage 0.948
+inverse    35.0/bin seed  4  Stein              time    0.75s  RMSE 0.106  NLPD 3.225  coverage 0.951
+inverse    35.0/bin seed  4  DFD-CP             time    0.96s  RMSE 0.084  NLPD 3.131  coverage 0.977
+inverse    35.0/bin seed  4  DFD-CP (forward)   time    0.55s  RMSE 0.183  NLPD 3.363  coverage 0.941
+inverse    35.0/bin seed  5  Stein              time    0.81s  RMSE 0.112  NLPD 3.270  coverage 0.943
+inverse    35.0/bin seed  5  DFD-CP             time    0.90s  RMSE 0.087  NLPD 3.159  coverage 0.979
+inverse    35.0/bin seed  5  DFD-CP (forward)   time    0.55s  RMSE 0.185  NLPD 3.371  coverage 0.940
+inverse    35.0/bin seed  6  Stein              time    0.85s  RMSE 0.106  NLPD 3.207  coverage 0.948
+inverse    35.0/bin seed  6  DFD-CP             time    0.84s  RMSE 0.081  NLPD 3.106  coverage 0.976
+inverse    35.0/bin seed  6  DFD-CP (forward)   time    0.54s  RMSE 0.189  NLPD 3.318  coverage 0.929
+inverse    35.0/bin seed  7  Stein              time    0.54s  RMSE 0.075  NLPD 3.244  coverage 0.941
+inverse    35.0/bin seed  7  DFD-CP             time    0.52s  RMSE 0.069  NLPD 3.222  coverage 0.971
+inverse    35.0/bin seed  7  DFD-CP (forward)   time    0.45s  RMSE 0.098  NLPD 3.296  coverage 0.972
+inverse    35.0/bin seed  8  Stein              time    0.78s  RMSE 0.133  NLPD 3.107  coverage 0.928
+inverse    35.0/bin seed  8  DFD-CP             time    0.76s  RMSE 0.104  NLPD 3.010  coverage 0.968
+inverse    35.0/bin seed  8  DFD-CP (forward)   time    0.57s  RMSE 0.228  NLPD 3.215  coverage 0.881
+inverse    35.0/bin seed  9  Stein              time    0.78s  RMSE 0.098  NLPD 3.283  coverage 0.955
+inverse    35.0/bin seed  9  DFD-CP             time    1.05s  RMSE 0.076  NLPD 3.201  coverage 0.978
+inverse    35.0/bin seed  9  DFD-CP (forward)   time    0.51s  RMSE 0.166  NLPD 3.408  coverage 0.962
+inverse    35.0/bin seed 10  Stein              time    0.78s  RMSE 0.113  NLPD 3.190  coverage 0.947
+inverse    35.0/bin seed 10  DFD-CP             time    0.76s  RMSE 0.089  NLPD 3.094  coverage 0.979
+inverse    35.0/bin seed 10  DFD-CP (forward)   time    0.54s  RMSE 0.190  NLPD 3.300  coverage 0.928
+inverse    35.0/bin seed 11  Stein              time    0.73s  RMSE 0.099  NLPD 3.263  coverage 0.944
+inverse    35.0/bin seed 11  DFD-CP             time    0.85s  RMSE 0.077  NLPD 3.175  coverage 0.977
+inverse    35.0/bin seed 11  DFD-CP (forward)   time    0.53s  RMSE 0.164  NLPD 3.385  coverage 0.950
+inverse    35.0/bin seed 12  Stein              time    0.76s  RMSE 0.090  NLPD 3.267  coverage 0.950
+inverse    35.0/bin seed 12  DFD-CP             time    0.87s  RMSE 0.073  NLPD 3.190  coverage 0.965
+inverse    35.0/bin seed 12  DFD-CP (forward)   time    0.52s  RMSE 0.161  NLPD 3.401  coverage 0.959
+inverse    35.0/bin seed 13  Stein              time    0.73s  RMSE 0.100  NLPD 3.212  coverage 0.951
+inverse    35.0/bin seed 13  DFD-CP             time    0.94s  RMSE 0.074  NLPD 3.113  coverage 0.978
+inverse    35.0/bin seed 13  DFD-CP (forward)   time    0.58s  RMSE 0.186  NLPD 3.346  coverage 0.932
+inverse    35.0/bin seed 14  Stein              time    0.82s  RMSE 0.111  NLPD 3.202  coverage 0.955
+inverse    35.0/bin seed 14  DFD-CP             time    0.82s  RMSE 0.082  NLPD 3.090  coverage 0.981
+inverse    35.0/bin seed 14  DFD-CP (forward)   time    0.51s  RMSE 0.200  NLPD 3.327  coverage 0.924
+inverse    35.0/bin seed 15  Stein              time    0.98s  RMSE 0.116  NLPD 3.254  coverage 0.938
+inverse    35.0/bin seed 15  DFD-CP             time    1.03s  RMSE 0.089  NLPD 3.148  coverage 0.974
+inverse    35.0/bin seed 15  DFD-CP (forward)   time    0.61s  RMSE 0.188  NLPD 3.360  coverage 0.929
+inverse    35.0/bin seed 16  Stein              time    0.84s  RMSE 0.085  NLPD 3.282  coverage 0.950
+inverse    35.0/bin seed 16  DFD-CP             time    1.04s  RMSE 0.075  NLPD 3.213  coverage 0.975
+inverse    35.0/bin seed 16  DFD-CP (forward)   time    0.50s  RMSE 0.139  NLPD 3.385  coverage 0.962
+inverse    35.0/bin seed 17  Stein              time    0.71s  RMSE 0.096  NLPD 3.219  coverage 0.958
+inverse    35.0/bin seed 17  DFD-CP             time    0.79s  RMSE 0.076  NLPD 3.143  coverage 0.978
+inverse    35.0/bin seed 17  DFD-CP (forward)   time    0.54s  RMSE 0.166  NLPD 3.358  coverage 0.945
+inverse    35.0/bin seed 18  Stein              time    0.77s  RMSE 0.122  NLPD 3.217  coverage 0.939
+inverse    35.0/bin seed 18  DFD-CP             time    0.54s  RMSE 0.096  NLPD 3.104  coverage 0.977
+inverse    35.0/bin seed 18  DFD-CP (forward)   time    0.55s  RMSE 0.200  NLPD 3.337  coverage 0.922
+inverse    35.0/bin seed 19  Stein              time    0.87s  RMSE 0.083  NLPD 3.269  coverage 0.951
+inverse    35.0/bin seed 19  DFD-CP             time    1.08s  RMSE 0.070  NLPD 3.210  coverage 0.976
+inverse    35.0/bin seed 19  DFD-CP (forward)   time    0.53s  RMSE 0.144  NLPD 3.414  coverage 0.968
+inverse   350.0/bin seed  0  Stein              time    0.56s  RMSE 0.038  NLPD 4.519  coverage 0.943
+inverse   350.0/bin seed  0  DFD-CP             time    0.48s  RMSE 0.034  NLPD 4.469  coverage 0.956
+inverse   350.0/bin seed  0  DFD-CP (forward)   time    0.57s  RMSE 0.053  NLPD 4.625  coverage 0.941
+inverse   350.0/bin seed  1  Stein              time    0.52s  RMSE 0.066  NLPD 4.489  coverage 0.946
+inverse   350.0/bin seed  1  DFD-CP             time    0.69s  RMSE 0.044  NLPD 4.321  coverage 0.970
+inverse   350.0/bin seed  1  DFD-CP (forward)   time    0.49s  RMSE 0.070  NLPD 4.509  coverage 0.863
+inverse   350.0/bin seed  2  Stein              time    0.82s  RMSE 0.054  NLPD 4.632  coverage 0.934
+inverse   350.0/bin seed  2  DFD-CP             time    0.76s  RMSE 0.040  NLPD 4.410  coverage 0.957
+inverse   350.0/bin seed  2  DFD-CP (forward)   time    0.51s  RMSE 0.064  NLPD 4.596  coverage 0.901
+inverse   350.0/bin seed  3  Stein              time    0.91s  RMSE 0.048  NLPD 4.676  coverage 0.935
+inverse   350.0/bin seed  3  DFD-CP             time    0.45s  RMSE 0.038  NLPD 4.455  coverage 0.965
+inverse   350.0/bin seed  3  DFD-CP (forward)   time    0.48s  RMSE 0.062  NLPD 4.640  coverage 0.908
+inverse   350.0/bin seed  4  Stein              time    0.88s  RMSE 0.057  NLPD 4.602  coverage 0.929
+inverse   350.0/bin seed  4  DFD-CP             time    0.70s  RMSE 0.044  NLPD 4.405  coverage 0.969
+inverse   350.0/bin seed  4  DFD-CP (forward)   time    0.47s  RMSE 0.066  NLPD 4.574  coverage 0.888
+inverse   350.0/bin seed  5  Stein              time    0.94s  RMSE 0.055  NLPD 4.619  coverage 0.925
+inverse   350.0/bin seed  5  DFD-CP             time    0.54s  RMSE 0.043  NLPD 4.418  coverage 0.958
+inverse   350.0/bin seed  5  DFD-CP (forward)   time    0.46s  RMSE 0.064  NLPD 4.551  coverage 0.899
+inverse   350.0/bin seed  6  Stein              time    0.81s  RMSE 0.055  NLPD 4.535  coverage 0.938
+inverse   350.0/bin seed  6  DFD-CP             time    0.65s  RMSE 0.041  NLPD 4.346  coverage 0.969
+inverse   350.0/bin seed  6  DFD-CP (forward)   time    0.58s  RMSE 0.069  NLPD 4.540  coverage 0.876
+inverse   350.0/bin seed  7  Stein              time    0.77s  RMSE 0.037  NLPD 4.533  coverage 0.917
+inverse   350.0/bin seed  7  DFD-CP             time    0.62s  RMSE 0.034  NLPD 4.482  coverage 0.937
+inverse   350.0/bin seed  7  DFD-CP (forward)   time    0.52s  RMSE 0.047  NLPD 4.596  coverage 0.942
+inverse   350.0/bin seed  8  Stein              time    0.82s  RMSE 0.070  NLPD 4.471  coverage 0.918
+inverse   350.0/bin seed  8  DFD-CP             time    0.86s  RMSE 0.054  NLPD 4.286  coverage 0.957
+inverse   350.0/bin seed  8  DFD-CP (forward)   time    0.53s  RMSE 0.081  NLPD 4.459  coverage 0.813
+inverse   350.0/bin seed  9  Stein              time    0.79s  RMSE 0.048  NLPD 4.624  coverage 0.933
+inverse   350.0/bin seed  9  DFD-CP             time    0.41s  RMSE 0.039  NLPD 4.478  coverage 0.956
+inverse   350.0/bin seed  9  DFD-CP (forward)   time    0.48s  RMSE 0.060  NLPD 4.645  coverage 0.919
+inverse   350.0/bin seed 10  Stein              time    0.78s  RMSE 0.060  NLPD 4.590  coverage 0.925
+inverse   350.0/bin seed 10  DFD-CP             time    0.59s  RMSE 0.046  NLPD 4.367  coverage 0.962
+inverse   350.0/bin seed 10  DFD-CP (forward)   time    0.46s  RMSE 0.070  NLPD 4.546  coverage 0.880
+inverse   350.0/bin seed 11  Stein              time    0.75s  RMSE 0.051  NLPD 4.607  coverage 0.930
+inverse   350.0/bin seed 11  DFD-CP             time    0.56s  RMSE 0.040  NLPD 4.422  coverage 0.960
+inverse   350.0/bin seed 11  DFD-CP (forward)   time    0.49s  RMSE 0.062  NLPD 4.598  coverage 0.911
+inverse   350.0/bin seed 12  Stein              time    0.82s  RMSE 0.045  NLPD 4.629  coverage 0.936
+inverse   350.0/bin seed 12  DFD-CP             time    0.47s  RMSE 0.038  NLPD 4.458  coverage 0.954
+inverse   350.0/bin seed 12  DFD-CP (forward)   time    0.57s  RMSE 0.058  NLPD 4.639  coverage 0.924
+inverse   350.0/bin seed 13  Stein              time    0.61s  RMSE 0.058  NLPD 4.554  coverage 0.938
+inverse   350.0/bin seed 13  DFD-CP             time    0.44s  RMSE 0.039  NLPD 4.351  coverage 0.967
+inverse   350.0/bin seed 13  DFD-CP (forward)   time    0.48s  RMSE 0.067  NLPD 4.557  coverage 0.890
+inverse   350.0/bin seed 14  Stein              time    0.62s  RMSE 0.068  NLPD 4.521  coverage 0.958
+inverse   350.0/bin seed 14  DFD-CP             time    0.61s  RMSE 0.046  NLPD 4.357  coverage 0.967
+inverse   350.0/bin seed 14  DFD-CP (forward)   time    0.48s  RMSE 0.070  NLPD 4.532  coverage 0.874
+inverse   350.0/bin seed 15  Stein              time    0.72s  RMSE 0.068  NLPD 4.560  coverage 0.947
+inverse   350.0/bin seed 15  DFD-CP             time    0.63s  RMSE 0.049  NLPD 4.420  coverage 0.957
+inverse   350.0/bin seed 15  DFD-CP (forward)   time    0.47s  RMSE 0.069  NLPD 4.566  coverage 0.883
+inverse   350.0/bin seed 16  Stein              time    0.88s  RMSE 0.045  NLPD 4.634  coverage 0.935
+inverse   350.0/bin seed 16  DFD-CP             time    0.51s  RMSE 0.039  NLPD 4.476  coverage 0.954
+inverse   350.0/bin seed 16  DFD-CP (forward)   time    0.52s  RMSE 0.059  NLPD 4.640  coverage 0.924
+inverse   350.0/bin seed 17  Stein              time    0.81s  RMSE 0.049  NLPD 4.548  coverage 0.950
+inverse   350.0/bin seed 17  DFD-CP             time    0.44s  RMSE 0.038  NLPD 4.378  coverage 0.961
+inverse   350.0/bin seed 17  DFD-CP (forward)   time    0.53s  RMSE 0.063  NLPD 4.566  coverage 0.907
+inverse   350.0/bin seed 18  Stein              time    0.77s  RMSE 0.061  NLPD 4.597  coverage 0.922
+inverse   350.0/bin seed 18  DFD-CP             time    0.63s  RMSE 0.047  NLPD 4.369  coverage 0.964
+inverse   350.0/bin seed 18  DFD-CP (forward)   time    0.47s  RMSE 0.071  NLPD 4.543  coverage 0.864
+inverse   350.0/bin seed 19  Stein              time    0.95s  RMSE 0.043  NLPD 4.584  coverage 0.934
+inverse   350.0/bin seed 19  DFD-CP             time    0.58s  RMSE 0.037  NLPD 4.458  coverage 0.955
+inverse   350.0/bin seed 19  DFD-CP (forward)   time    0.50s  RMSE 0.058  NLPD 4.626  coverage 0.930
+lgcp        3.5/bin seed  0  Stein              time    0.75s  RMSE 0.262  NLPD 1.856  coverage 0.928
+lgcp        3.5/bin seed  0  DFD-CP             time    0.60s  RMSE 0.219  NLPD 1.847  coverage 0.969
+lgcp        3.5/bin seed  0  DFD-CP (forward)   time    0.48s  RMSE 0.404  NLPD 1.996  coverage 0.973
+lgcp        3.5/bin seed  1  Stein              time    0.61s  RMSE 0.556  NLPD 1.670  coverage 0.953
+lgcp        3.5/bin seed  1  DFD-CP             time    0.45s  RMSE 0.270  NLPD 1.632  coverage 0.970
+lgcp        3.5/bin seed  1  DFD-CP (forward)   time    0.66s  RMSE 0.823  NLPD 1.921  coverage 0.988
+lgcp        3.5/bin seed  2  Stein              time    0.66s  RMSE 0.351  NLPD 1.745  coverage 0.907
+lgcp        3.5/bin seed  2  DFD-CP             time    0.53s  RMSE 0.252  NLPD 1.736  coverage 0.924
+lgcp        3.5/bin seed  2  DFD-CP (forward)   time    0.57s  RMSE 0.592  NLPD 1.952  coverage 0.988
+lgcp        3.5/bin seed  3  Stein              time    0.64s  RMSE 0.527  NLPD 1.705  coverage 0.914
+lgcp        3.5/bin seed  3  DFD-CP             time    0.47s  RMSE 0.256  NLPD 1.678  coverage 0.963
+lgcp        3.5/bin seed  3  DFD-CP (forward)   time    0.55s  RMSE 0.718  NLPD 1.834  coverage 0.988
+lgcp        3.5/bin seed  4  Stein              time    0.66s  RMSE 0.357  NLPD 1.799  coverage 0.926
+lgcp        3.5/bin seed  4  DFD-CP             time    0.59s  RMSE 0.260  NLPD 1.785  coverage 0.962
+lgcp        3.5/bin seed  4  DFD-CP (forward)   time    0.52s  RMSE 0.544  NLPD 1.954  coverage 0.987
+lgcp        3.5/bin seed  5  Stein              time    0.65s  RMSE 0.322  NLPD 1.759  coverage 0.933
+lgcp        3.5/bin seed  5  DFD-CP             time    0.40s  RMSE 0.222  NLPD 1.748  coverage 0.957
+lgcp        3.5/bin seed  5  DFD-CP (forward)   time    0.57s  RMSE 0.528  NLPD 1.935  coverage 0.981
+lgcp        3.5/bin seed  6  Stein              time    0.78s  RMSE 0.678  NLPD 1.528  coverage 0.915
+lgcp        3.5/bin seed  6  DFD-CP             time    0.59s  RMSE 0.333  NLPD 1.489  coverage 0.959
+lgcp        3.5/bin seed  6  DFD-CP (forward)   time    0.51s  RMSE 0.881  NLPD 1.683  coverage 0.978
+lgcp        3.5/bin seed  7  Stein              time    0.75s  RMSE 0.272  NLPD 1.792  coverage 0.926
+lgcp        3.5/bin seed  7  DFD-CP             time    0.49s  RMSE 0.216  NLPD 1.777  coverage 0.959
+lgcp        3.5/bin seed  7  DFD-CP (forward)   time    0.56s  RMSE 0.444  NLPD 1.994  coverage 0.987
+lgcp        3.5/bin seed  8  Stein              time    0.79s  RMSE 0.541  NLPD 1.733  coverage 0.927
+lgcp        3.5/bin seed  8  DFD-CP             time    0.51s  RMSE 0.276  NLPD 1.704  coverage 0.960
+lgcp        3.5/bin seed  8  DFD-CP (forward)   time    0.57s  RMSE 0.657  NLPD 1.891  coverage 0.975
+lgcp        3.5/bin seed  9  Stein              time    0.52s  RMSE 0.271  NLPD 1.804  coverage 0.939
+lgcp        3.5/bin seed  9  DFD-CP             time    0.40s  RMSE 0.218  NLPD 1.791  coverage 0.961
+lgcp        3.5/bin seed  9  DFD-CP (forward)   time    0.48s  RMSE 0.433  NLPD 1.933  coverage 0.980
+lgcp        3.5/bin seed 10  Stein              time    0.51s  RMSE 0.357  NLPD 1.828  coverage 0.934
+lgcp        3.5/bin seed 10  DFD-CP             time    0.47s  RMSE 0.238  NLPD 1.814  coverage 0.970
+lgcp        3.5/bin seed 10  DFD-CP (forward)   time    0.49s  RMSE 0.519  NLPD 1.954  coverage 0.990
+lgcp        3.5/bin seed 11  Stein              time    0.74s  RMSE 0.336  NLPD 1.798  coverage 0.903
+lgcp        3.5/bin seed 11  DFD-CP             time    0.43s  RMSE 0.232  NLPD 1.787  coverage 0.959
+lgcp        3.5/bin seed 11  DFD-CP (forward)   time    0.47s  RMSE 0.465  NLPD 1.925  coverage 0.978
+lgcp        3.5/bin seed 12  Stein              time    0.69s  RMSE 0.288  NLPD 1.788  coverage 0.917
+lgcp        3.5/bin seed 12  DFD-CP             time    0.57s  RMSE 0.221  NLPD 1.777  coverage 0.922
+lgcp        3.5/bin seed 12  DFD-CP (forward)   time    0.50s  RMSE 0.496  NLPD 1.969  coverage 0.984
+lgcp        3.5/bin seed 13  Stein              time    0.62s  RMSE 0.790  NLPD 1.515  coverage 0.937
+lgcp        3.5/bin seed 13  DFD-CP             time    0.47s  RMSE 0.306  NLPD 1.452  coverage 0.943
+lgcp        3.5/bin seed 13  DFD-CP (forward)   time    0.40s  RMSE 1.162  NLPD 1.836  coverage 0.975
+lgcp        3.5/bin seed 14  Stein              time    0.52s  RMSE 0.485  NLPD 1.755  coverage 0.914
+lgcp        3.5/bin seed 14  DFD-CP             time    0.48s  RMSE 0.272  NLPD 1.732  coverage 0.964
+lgcp        3.5/bin seed 14  DFD-CP (forward)   time    0.47s  RMSE 0.645  NLPD 1.903  coverage 0.977
+lgcp        3.5/bin seed 15  Stein              time    0.70s  RMSE 0.372  NLPD 1.721  coverage 0.933
+lgcp        3.5/bin seed 15  DFD-CP             time    0.52s  RMSE 0.235  NLPD 1.704  coverage 0.960
+lgcp        3.5/bin seed 15  DFD-CP (forward)   time    0.60s  RMSE 0.652  NLPD 1.929  coverage 0.988
+lgcp        3.5/bin seed 16  Stein              time    0.65s  RMSE 0.297  NLPD 1.709  coverage 0.956
+lgcp        3.5/bin seed 16  DFD-CP             time    0.62s  RMSE 0.243  NLPD 1.700  coverage 0.947
+lgcp        3.5/bin seed 16  DFD-CP (forward)   time    0.54s  RMSE 0.643  NLPD 2.059  coverage 0.991
+lgcp        3.5/bin seed 17  Stein              time    0.49s  RMSE 0.462  NLPD 1.726  coverage 0.921
+lgcp        3.5/bin seed 17  DFD-CP             time    0.44s  RMSE 0.302  NLPD 1.706  coverage 0.969
+lgcp        3.5/bin seed 17  DFD-CP (forward)   time    0.47s  RMSE 0.613  NLPD 1.919  coverage 0.976
+lgcp        3.5/bin seed 18  Stein              time    0.66s  RMSE 0.465  NLPD 1.571  coverage 0.940
+lgcp        3.5/bin seed 18  DFD-CP             time    0.48s  RMSE 0.272  NLPD 1.539  coverage 0.856
+lgcp        3.5/bin seed 18  DFD-CP (forward)   time    0.52s  RMSE 0.758  NLPD 1.873  coverage 0.991
+lgcp        3.5/bin seed 19  Stein              time    0.69s  RMSE 0.308  NLPD 1.776  coverage 0.938
+lgcp        3.5/bin seed 19  DFD-CP             time    0.70s  RMSE 0.225  NLPD 1.766  coverage 0.979
+lgcp        3.5/bin seed 19  DFD-CP (forward)   time    0.51s  RMSE 0.459  NLPD 1.929  coverage 0.982
+lgcp       35.0/bin seed  0  Stein              time    0.66s  RMSE 0.123  NLPD 3.140  coverage 0.927
+lgcp       35.0/bin seed  0  DFD-CP             time    0.57s  RMSE 0.111  NLPD 3.095  coverage 0.964
+lgcp       35.0/bin seed  0  DFD-CP (forward)   time    0.51s  RMSE 0.250  NLPD 3.232  coverage 0.884
+lgcp       35.0/bin seed  1  Stein              time    0.77s  RMSE 0.308  NLPD 2.980  coverage 0.919
+lgcp       35.0/bin seed  1  DFD-CP             time    0.51s  RMSE 0.138  NLPD 2.907  coverage 0.923
+lgcp       35.0/bin seed  1  DFD-CP (forward)   time    0.55s  RMSE 0.547  NLPD 3.238  coverage 0.771
+lgcp       35.0/bin seed  2  Stein              time    0.79s  RMSE 0.195  NLPD 3.074  coverage 0.914
+lgcp       35.0/bin seed  2  DFD-CP             time    0.53s  RMSE 0.120  NLPD 3.017  coverage 0.945
+lgcp       35.0/bin seed  2  DFD-CP (forward)   time    0.51s  RMSE 0.345  NLPD 3.197  coverage 0.834
+lgcp       35.0/bin seed  3  Stein              time    0.72s  RMSE 0.301  NLPD 3.017  coverage 0.904
+lgcp       35.0/bin seed  3  DFD-CP             time    0.69s  RMSE 0.137  NLPD 2.939  coverage 0.950
+lgcp       35.0/bin seed  3  DFD-CP (forward)   time    0.51s  RMSE 0.532  NLPD 3.214  coverage 0.750
+lgcp       35.0/bin seed  4  Stein              time    0.71s  RMSE 0.186  NLPD 3.106  coverage 0.906
+lgcp       35.0/bin seed  4  DFD-CP             time    0.58s  RMSE 0.121  NLPD 3.051  coverage 0.941
+lgcp       35.0/bin seed  4  DFD-CP (forward)   time    0.55s  RMSE 0.350  NLPD 3.231  coverage 0.833
+lgcp       35.0/bin seed  5  Stein              time    0.65s  RMSE 0.158  NLPD 3.086  coverage 0.925
+lgcp       35.0/bin seed  5  DFD-CP             time    0.52s  RMSE 0.126  NLPD 3.044  coverage 0.945
+lgcp       35.0/bin seed  5  DFD-CP (forward)   time    0.53s  RMSE 0.388  NLPD 3.264  coverage 0.823
+lgcp       35.0/bin seed  6  Stein              time    0.79s  RMSE 0.400  NLPD 2.845  coverage 0.912
+lgcp       35.0/bin seed  6  DFD-CP             time    0.51s  RMSE 0.162  NLPD 2.722  coverage 0.953
+lgcp       35.0/bin seed  6  DFD-CP (forward)   time    0.55s  RMSE 0.642  NLPD 3.105  coverage 0.640
+lgcp       35.0/bin seed  7  Stein              time    0.87s  RMSE 0.138  NLPD 3.137  coverage 0.927
+lgcp       35.0/bin seed  7  DFD-CP             time    0.51s  RMSE 0.119  NLPD 3.080  coverage 0.952
+lgcp       35.0/bin seed  7  DFD-CP (forward)   time    0.57s  RMSE 0.298  NLPD 3.343  coverage 0.852
+lgcp       35.0/bin seed  8  Stein              time    0.87s  RMSE 0.311  NLPD 3.036  coverage 0.926
+lgcp       35.0/bin seed  8  DFD-CP             time    0.55s  RMSE 0.136  NLPD 2.970  coverage 0.953
+lgcp       35.0/bin seed  8  DFD-CP (forward)   time    0.58s  RMSE 0.462  NLPD 3.192  coverage 0.801
+lgcp       35.0/bin seed  9  Stein              time    0.65s  RMSE 0.130  NLPD 3.138  coverage 0.919
+lgcp       35.0/bin seed  9  DFD-CP             time    0.48s  RMSE 0.111  NLPD 3.088  coverage 0.950
+lgcp       35.0/bin seed  9  DFD-CP (forward)   time    0.54s  RMSE 0.256  NLPD 3.259  coverage 0.865
+lgcp       35.0/bin seed 10  Stein              time    0.70s  RMSE 0.196  NLPD 3.131  coverage 0.906
+lgcp       35.0/bin seed 10  DFD-CP             time    0.53s  RMSE 0.128  NLPD 3.084  coverage 0.959
+lgcp       35.0/bin seed 10  DFD-CP (forward)   time    0.56s  RMSE 0.334  NLPD 3.249  coverage 0.839
+lgcp       35.0/bin seed 11  Stein              time    0.73s  RMSE 0.167  NLPD 3.126  coverage 0.918
+lgcp       35.0/bin seed 11  DFD-CP             time    0.52s  RMSE 0.120  NLPD 3.070  coverage 0.962
+lgcp       35.0/bin seed 11  DFD-CP (forward)   time    0.60s  RMSE 0.352  NLPD 3.273  coverage 0.818
+lgcp       35.0/bin seed 12  Stein              time    0.80s  RMSE 0.145  NLPD 3.117  coverage 0.896
+lgcp       35.0/bin seed 12  DFD-CP             time    0.50s  RMSE 0.121  NLPD 3.077  coverage 0.920
+lgcp       35.0/bin seed 12  DFD-CP (forward)   time    0.58s  RMSE 0.277  NLPD 3.245  coverage 0.845
+lgcp       35.0/bin seed 13  Stein              time    0.66s  RMSE 0.445  NLPD 2.814  coverage 0.931
+lgcp       35.0/bin seed 13  DFD-CP             time    0.58s  RMSE 0.172  NLPD 2.695  coverage 0.925
+lgcp       35.0/bin seed 13  DFD-CP (forward)   time    0.59s  RMSE 0.725  NLPD 3.178  coverage 0.643
+lgcp       35.0/bin seed 14  Stein              time    0.76s  RMSE 0.288  NLPD 3.062  coverage 0.897
+lgcp       35.0/bin seed 14  DFD-CP             time    0.60s  RMSE 0.139  NLPD 2.997  coverage 0.942
+lgcp       35.0/bin seed 14  DFD-CP (forward)   time    0.54s  RMSE 0.460  NLPD 3.218  coverage 0.786
+lgcp       35.0/bin seed 15  Stein              time    0.87s  RMSE 0.193  NLPD 3.018  coverage 0.926
+lgcp       35.0/bin seed 15  DFD-CP             time    0.56s  RMSE 0.128  NLPD 2.959  coverage 0.941
+lgcp       35.0/bin seed 15  DFD-CP (forward)   time    0.57s  RMSE 0.394  NLPD 3.217  coverage 0.798
+lgcp       35.0/bin seed 16  Stein              time    0.73s  RMSE 0.150  NLPD 3.052  coverage 0.927
+lgcp       35.0/bin seed 16  DFD-CP             time    0.55s  RMSE 0.119  NLPD 2.993  coverage 0.921
+lgcp       35.0/bin seed 16  DFD-CP (forward)   time    0.51s  RMSE 0.325  NLPD 3.256  coverage 0.846
+lgcp       35.0/bin seed 17  Stein              time    0.58s  RMSE 0.317  NLPD 3.053  coverage 0.927
+lgcp       35.0/bin seed 17  DFD-CP             time    0.56s  RMSE 0.186  NLPD 2.976  coverage 0.945
+lgcp       35.0/bin seed 17  DFD-CP (forward)   time    0.54s  RMSE 0.400  NLPD 3.224  coverage 0.836
+lgcp       35.0/bin seed 18  Stein              time    0.80s  RMSE 0.268  NLPD 2.917  coverage 0.946
+lgcp       35.0/bin seed 18  DFD-CP             time    0.58s  RMSE 0.144  NLPD 2.816  coverage 0.937
+lgcp       35.0/bin seed 18  DFD-CP (forward)   time    0.42s  RMSE 0.572  NLPD 3.236  coverage 0.737
+lgcp       35.0/bin seed 19  Stein              time    0.88s  RMSE 0.146  NLPD 3.103  coverage 0.918
+lgcp       35.0/bin seed 19  DFD-CP             time    0.58s  RMSE 0.115  NLPD 3.043  coverage 0.940
+lgcp       35.0/bin seed 19  DFD-CP (forward)   time    0.53s  RMSE 0.287  NLPD 3.246  coverage 0.827
+lgcp      350.0/bin seed  0  Stein              time    0.88s  RMSE 0.062  NLPD 4.483  coverage 0.910
+lgcp      350.0/bin seed  0  DFD-CP             time    0.48s  RMSE 0.057  NLPD 4.410  coverage 0.948
+lgcp      350.0/bin seed  0  DFD-CP (forward)   time    0.59s  RMSE 0.076  NLPD 4.510  coverage 0.846
+lgcp      350.0/bin seed  1  Stein              time    0.91s  RMSE 0.154  NLPD 4.357  coverage 0.909
+lgcp      350.0/bin seed  1  DFD-CP             time    0.53s  RMSE 0.079  NLPD 4.192  coverage 0.944
+lgcp      350.0/bin seed  1  DFD-CP (forward)   time    0.57s  RMSE 0.187  NLPD 4.372  coverage 0.766
+lgcp      350.0/bin seed  2  Stein              time    0.76s  RMSE 0.087  NLPD 4.430  coverage 0.898
+lgcp      350.0/bin seed  2  DFD-CP             time    0.51s  RMSE 0.064  NLPD 4.300  coverage 0.934
+lgcp      350.0/bin seed  2  DFD-CP (forward)   time    0.55s  RMSE 0.096  NLPD 4.443  coverage 0.812
+lgcp      350.0/bin seed  3  Stein              time    0.73s  RMSE 0.136  NLPD 4.383  coverage 0.897
+lgcp      350.0/bin seed  3  DFD-CP             time    0.56s  RMSE 0.074  NLPD 4.223  coverage 0.953
+lgcp      350.0/bin seed  3  DFD-CP (forward)   time    0.54s  RMSE 0.122  NLPD 4.379  coverage 0.768
+lgcp      350.0/bin seed  4  Stein              time    0.71s  RMSE 0.092  NLPD 4.440  coverage 0.907
+lgcp      350.0/bin seed  4  DFD-CP             time    0.47s  RMSE 0.064  NLPD 4.328  coverage 0.954
+lgcp      350.0/bin seed  4  DFD-CP (forward)   time    0.58s  RMSE 0.095  NLPD 4.455  coverage 0.820
+lgcp      350.0/bin seed  5  Stein              time    0.86s  RMSE 0.068  NLPD 4.400  coverage 0.906
+lgcp      350.0/bin seed  5  DFD-CP             time    0.49s  RMSE 0.061  NLPD 4.284  coverage 0.935
+lgcp      350.0/bin seed  5  DFD-CP (forward)   time    0.53s  RMSE 0.093  NLPD 4.423  coverage 0.821
+lgcp      350.0/bin seed  6  Stein              time    0.87s  RMSE 0.203  NLPD 4.284  coverage 0.897
+lgcp      350.0/bin seed  6  DFD-CP             time    0.46s  RMSE 0.080  NLPD 4.006  coverage 0.930
+lgcp      350.0/bin seed  6  DFD-CP (forward)   time    0.56s  RMSE 0.200  NLPD 4.202  coverage 0.693
+lgcp      350.0/bin seed  7  Stein              time    0.78s  RMSE 0.064  NLPD 4.440  coverage 0.904
+lgcp      350.0/bin seed  7  DFD-CP             time    0.52s  RMSE 0.058  NLPD 4.335  coverage 0.942
+lgcp      350.0/bin seed  7  DFD-CP (forward)   time    0.48s  RMSE 0.082  NLPD 4.471  coverage 0.836
+lgcp      350.0/bin seed  8  Stein              time    0.80s  RMSE 0.159  NLPD 4.402  coverage 0.909
+lgcp      350.0/bin seed  8  DFD-CP             time    0.47s  RMSE 0.076  NLPD 4.253  coverage 0.956
+lgcp      350.0/bin seed  8  DFD-CP (forward)   time    0.53s  RMSE 0.139  NLPD 4.383  coverage 0.789
+lgcp      350.0/bin seed  9  Stein              time    0.70s  RMSE 0.063  NLPD 4.477  coverage 0.899
+lgcp      350.0/bin seed  9  DFD-CP             time    0.48s  RMSE 0.059  NLPD 4.371  coverage 0.938
+lgcp      350.0/bin seed  9  DFD-CP (forward)   time    0.55s  RMSE 0.079  NLPD 4.479  coverage 0.838
+lgcp      350.0/bin seed 10  Stein              time    0.82s  RMSE 0.099  NLPD 4.473  coverage 0.910
+lgcp      350.0/bin seed 10  DFD-CP             time    0.47s  RMSE 0.063  NLPD 4.374  coverage 0.942
+lgcp      350.0/bin seed 10  DFD-CP (forward)   time    0.57s  RMSE 0.090  NLPD 4.502  coverage 0.834
+lgcp      350.0/bin seed 11  Stein              time    0.76s  RMSE 0.072  NLPD 4.461  coverage 0.907
+lgcp      350.0/bin seed 11  DFD-CP             time    0.47s  RMSE 0.063  NLPD 4.342  coverage 0.956
+lgcp      350.0/bin seed 11  DFD-CP (forward)   time    0.55s  RMSE 0.088  NLPD 4.439  coverage 0.829
+lgcp      350.0/bin seed 12  Stein              time    0.68s  RMSE 0.066  NLPD 4.463  coverage 0.905
+lgcp      350.0/bin seed 12  DFD-CP             time    0.46s  RMSE 0.060  NLPD 4.360  coverage 0.934
+lgcp      350.0/bin seed 12  DFD-CP (forward)   time    0.57s  RMSE 0.083  NLPD 4.468  coverage 0.834
+lgcp      350.0/bin seed 13  Stein              time    0.81s  RMSE 0.257  NLPD 4.253  coverage 0.925
+lgcp      350.0/bin seed 13  DFD-CP             time    0.47s  RMSE 0.094  NLPD 3.995  coverage 0.941
+lgcp      350.0/bin seed 13  DFD-CP (forward)   time    0.43s  RMSE 0.249  NLPD 4.214  coverage 0.682
+lgcp      350.0/bin seed 14  Stein              time    0.56s  RMSE 0.145  NLPD 4.430  coverage 0.897
+lgcp      350.0/bin seed 14  DFD-CP             time    0.47s  RMSE 0.070  NLPD 4.287  coverage 0.947
+lgcp      350.0/bin seed 14  DFD-CP (forward)   time    0.57s  RMSE 0.157  NLPD 4.417  coverage 0.800
+lgcp      350.0/bin seed 15  Stein              time    0.86s  RMSE 0.086  NLPD 4.386  coverage 0.915
+lgcp      350.0/bin seed 15  DFD-CP             time    0.47s  RMSE 0.066  NLPD 4.230  coverage 0.946
+lgcp      350.0/bin seed 15  DFD-CP (forward)   time    0.55s  RMSE 0.101  NLPD 4.373  coverage 0.784
+lgcp      350.0/bin seed 16  Stein              time    0.67s  RMSE 0.073  NLPD 4.389  coverage 0.924
+lgcp      350.0/bin seed 16  DFD-CP             time    0.49s  RMSE 0.061  NLPD 4.268  coverage 0.935
+lgcp      350.0/bin seed 16  DFD-CP (forward)   time    0.46s  RMSE 0.089  NLPD 4.421  coverage 0.810
+lgcp      350.0/bin seed 17  Stein              time    0.50s  RMSE 0.204  NLPD 4.401  coverage 0.914
+lgcp      350.0/bin seed 17  DFD-CP             time    0.47s  RMSE 0.118  NLPD 4.268  coverage 0.947
+lgcp      350.0/bin seed 17  DFD-CP (forward)   time    0.54s  RMSE 0.202  NLPD 4.422  coverage 0.798
+lgcp      350.0/bin seed 18  Stein              time    0.73s  RMSE 0.116  NLPD 4.288  coverage 0.939
+lgcp      350.0/bin seed 18  DFD-CP             time    0.46s  RMSE 0.079  NLPD 4.109  coverage 0.928
+lgcp      350.0/bin seed 18  DFD-CP (forward)   time    0.46s  RMSE 0.122  NLPD 4.286  coverage 0.726
+lgcp      350.0/bin seed 19  Stein              time    0.87s  RMSE 0.064  NLPD 4.450  coverage 0.898
+lgcp      350.0/bin seed 19  DFD-CP             time    0.54s  RMSE 0.058  NLPD 4.320  coverage 0.937
+lgcp      350.0/bin seed 19  DFD-CP (forward)   time    0.56s  RMSE 0.086  NLPD 4.433  coverage 0.825
+  truth  events_per_bin           method  time_compute  RMSE  NLPD  coverage  cov_low  cov_mid  cov_high  log_width  n_seeds
+inverse             3.5            Stein         0.697 0.181 1.919     0.948    0.998    0.995     0.849      1.275       20
+inverse             3.5           DFD-CP         0.776 0.149 1.895     0.982    0.986    0.989     0.971      0.760       20
+inverse             3.5 DFD-CP (forward)         0.516 0.382 2.125     0.976    1.000    1.000     0.928      2.454       20
+inverse             3.5      R-INLA (eb)         2.275 0.149 1.895     0.974    0.990    0.988     0.944      0.716       20
+inverse             3.5    R-INLA (auto)         5.858 0.149 1.895     0.974    0.991    0.988     0.944      0.717       20
+inverse            35.0            Stein         0.778 0.101 3.235     0.947    0.998    0.992     0.850      0.586       20
+inverse            35.0           DFD-CP         0.862 0.080 3.146     0.975    0.985    0.978     0.961      0.370       20
+inverse            35.0 DFD-CP (forward)         0.527 0.171 3.352     0.941    0.906    0.949     0.970      0.632       20
+inverse            35.0      R-INLA (eb)         2.258 0.082 3.156     0.967    0.986    0.982     0.931      0.371       20
+inverse            35.0    R-INLA (auto)         5.539 0.082 3.156     0.967    0.986    0.982     0.932      0.372       20
+inverse           350.0            Stein         0.776 0.054 4.576     0.935    0.996    0.983     0.825      0.264       20
+inverse           350.0           DFD-CP         0.582 0.042 4.406     0.960    0.976    0.965     0.939      0.174       20
+inverse           350.0 DFD-CP (forward)         0.504 0.064 4.577     0.897    0.830    0.897     0.963      0.207       20
+inverse           350.0      R-INLA (eb)         2.724 0.043 4.429     0.951    0.979    0.970     0.903      0.178       20
+inverse           350.0    R-INLA (auto)         5.974 0.043 4.429     0.951    0.979    0.971     0.904      0.178       20
+   lgcp             3.5            Stein         0.655 0.415 1.729     0.928    0.997    0.989     0.798      1.870       20
+   lgcp             3.5           DFD-CP         0.510 0.253 1.708     0.953    0.957    0.935     0.966      1.070       20
+   lgcp             3.5 DFD-CP (forward)         0.522 0.622 1.920     0.983    0.994    0.999     0.955      2.955       20
+   lgcp             3.5      R-INLA (eb)         2.849 0.235 1.700     0.946    0.936    0.952     0.950      0.859       20
+   lgcp             3.5    R-INLA (auto)         6.425 0.235 1.700     0.947    0.936    0.952     0.951      0.861       20
+   lgcp            35.0            Stein         0.749 0.228 3.048     0.919    0.999    0.987     0.769      1.160       20
+   lgcp            35.0           DFD-CP         0.552 0.133 2.981     0.943    0.963    0.913     0.954      0.556       20
+   lgcp            35.0 DFD-CP (forward)         0.541 0.410 3.231     0.801    0.527    0.911     0.966      0.619       20
+   lgcp            35.0      R-INLA (eb)         2.729 0.127 2.978     0.942    0.945    0.943     0.939      0.459       20
+   lgcp            35.0    R-INLA (auto)         6.144 0.127 2.978     0.942    0.945    0.943     0.939      0.459       20
+   lgcp           350.0            Stein         0.763 0.114 4.404     0.909    1.000    0.981     0.745      0.614       20
+   lgcp           350.0           DFD-CP         0.487 0.070 4.263     0.942    0.966    0.915     0.946      0.287       20
+   lgcp           350.0 DFD-CP (forward)         0.538 0.122 4.405     0.796    0.563    0.850     0.973      0.202       20
+   lgcp           350.0      R-INLA (eb)         3.183 0.067 4.282     0.921    0.938    0.920     0.905      0.226       20
+   lgcp           350.0    R-INLA (auto)         6.462 0.067 4.282     0.921    0.938    0.920     0.905      0.226       20

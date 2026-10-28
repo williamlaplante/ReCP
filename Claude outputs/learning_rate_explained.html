@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Learning rate explained</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],macros:{'\\btheta':'\\boldsymbol{\\theta}','\\E':'\\mathbb{E}','\\Var':'\\operatorname{Var}','\\Pois':'\\operatorname{Pois}'}});"></script>
+<style>
+:root{--bg:#fbfaf7;--fg:#1d1d1b;--muted:#5f5e58;--box:#f1efe8;--accent:#8a4b2a;--border:#dcd8cc}
+@media (prefers-color-scheme: dark){:root{--bg:#1c1b19;--fg:#ecebe6;--muted:#a9a79e;--box:#262522;--accent:#e0a37f;--border:#3a3935}}
+body{background:var(--bg);color:var(--fg);font:17px/1.6 Georgia,"Times New Roman",serif;margin:0;padding:24px 16px}
+main{max-width:760px;margin:0 auto}
+h1{font-size:1.5em;margin:.2em 0 .6em}
+h2{font-size:1.15em;margin:1.8em 0 .4em;color:var(--accent)}
+.box{background:var(--box);border:1px solid var(--border);border-radius:8px;padding:12px 18px;margin:14px 0}
+.note{color:var(--muted);font-size:.93em}
+ol li{margin:.4em 0}
+.katex-display{overflow-x:auto;overflow-y:hidden;padding:2px 0}
+</style>
+</head>
+<body>
+<main>
+<h1>What the learning rate section is doing</h1>
+
+<h2>1. The real posterior covariance</h2>
+<p>As you say, the posterior covariance is $\boldsymbol\Sigma = \mathbf P^{-1}$, with</p>
+$$\mathbf P = \mathbf Q + \mathbf A^\top \operatorname{diag}(\mathbf a)\,\mathbf A .$$
+<p>The learning rate only enters through $a_k$. The loss is quadratic in $u_k$, so its curvature does not depend on $u_k$, and</p>
+$$a_k \;=\; \beta_k\,\frac{\partial^2 \ell_k(\btheta; y_k)}{\partial u_k^2}
+\;=\; \beta_k\,\frac{2\left[(y_k+ce_k)^2+ce_k\right]}{e_k^2}.$$
+<div class="box"><b>Bin $k$ adds precision $a_k$ = learning rate × curvature of the loss at the observed count.</b></div>
+
+<h2>2. Where $1/(\beta_k H_k)$ comes from</h2>
+<p>It is a <i>thought experiment</i>, not the real posterior variance. Take bin $k$ <b>alone</b> with a <b>flat prior</b>, so you drop $\mathbf Q$ and the coupling through $\mathbf A$. Then the posterior of $u_k$ is Gaussian with precision $a_k$. Average that precision over $y_k$, using</p>
+$$H_k = \E_y\!\left[\frac{\partial^2 \ell_k(\btheta; y)}{\partial u_k^2}\right],$$
+<p>and you get</p>
+$$\E_y[a_k] = \beta_k H_k
+\qquad\Longrightarrow\qquad
+\text{posterior variance of the isolated bin} \approx \frac{1}{\beta_k H_k}.$$
+<p class="note">The real marginal variance, $[\mathbf P^{-1}]_{kk}$, also includes the prior and the neighbouring bins.</p>
+
+<h2>3. What "asymptotic (sandwich) variance" means</h2>
+<p>A frequentist would estimate $u_k$ by minimising the loss: $\hat u_k = \arg\min_{u_k} \ell_k(\btheta; y_k)$. Linearising the gradient around the true value gives</p>
+$$\hat u_k - u_k \;\approx\; -\frac{1}{H_k}\,\frac{\partial \ell_k}{\partial u_k},
+\qquad
+J_k = \Var_y\!\left[\frac{\partial \ell_k(\btheta; y)}{\partial u_k}\right],$$
+$$\Longrightarrow\qquad \Var(\hat u_k) \;\approx\; \frac{J_k}{H_k^2}.$$
+<p>This is the sandwich variance (Huber, 1967): $H_k^{-1} J_k H_k^{-1}$.</p>
+
+<h2>4. "Matching" = choosing $\beta_k$ so the two agree</h2>
+$$\underbrace{\frac{1}{\beta_k H_k}}_{\text{Bayesian variance (isolated bin)}}
+\;=\;
+\underbrace{\frac{J_k}{H_k^2}}_{\text{frequentist variance of }\hat u_k}
+\qquad\Longleftrightarrow\qquad
+\boxed{\;\beta_k = \frac{H_k}{J_k}\;}$$
+<div class="box"><b>Sanity check (worth stating in the paper):</b> if $\ell_k$ were the negative log-likelihood, then $H_k = J_k$ (both are the Fisher information), so $\beta_k = 1$ and you recover ordinary Bayes. The learning rate corrects for the loss not being a likelihood.</div>
+<p>In the paper, $H_k$ and $J_k$ are evaluated under $y \sim \Pois(e_k)$ (a bin of average intensity), with the gradient taken at $u_k = 1/(1+c)$. Only $J_k$ depends on that value of $u_k$, since $H_k$ doesn't depend on $u_k$ at all.</p>
+
+<h2>5. Why the current text is confusing</h2>
+<ol>
+<li>It says "the posterior variance equals the sampling variance" without saying that this is <b>one bin, flat prior</b>. The actual posterior covariance is $\mathbf P^{-1}$, not $1/(\beta_k H_k)$.</li>
+<li>It never links $\beta_k H_k$ to $a_k$ in the posterior, so the reader can't see where $\beta_k$ acts.</li>
+<li>"Asymptotic" is misleading, because each bin has <i>one</i> count and there is no $n\to\infty$. It's a first-order (delta-method) approximation.</li>
+<li>"Derivatives taken at $u_k = 1/(1+c)$": this only matters for $J_k$.</li>
+</ol>
+
+<h2>6. Proposed rewrite of §3.5, rendered</h2>
+<div class="box">
+<p><b>Learning rate.</b> The learning rate $\beta_k$ sets how much bin $k$ adds to the posterior precision: in the posterior parameters, $a_k = \beta_k\, \partial^2 \ell_k(\btheta; y_k)/\partial u_k^2$, the curvature of the loss at the observed count (the loss is quadratic, so this does not depend on $\btheta$). Following Lyddon et al. (2019), we choose $\beta_k$ by looking at bin $k$ alone, under a flat prior. Its posterior for $u_k$ is then Gaussian with precision $a_k$, and we ask that the corresponding variance match the sampling variance of $\hat u_k$, the value of $u_k$ that minimises $\ell_k$. Let</p>
+$$H_k = \E_{y}\!\left[\frac{\partial^2 \ell_k(\btheta; y)}{\partial u_k^2}\right], \qquad
+J_k = \Var_{y}\!\left[\frac{\partial \ell_k(\btheta; y)}{\partial u_k}\right],$$
+<p>the expected curvature of the loss and the variance of its gradient, where $y \sim \Pois(e_k)$ is the count of a bin of average intensity and the gradient is taken at the corresponding value $u_k = 1/(1+c)$. Averaged over $y$, the posterior variance of the isolated bin is $1/(\beta_k H_k)$. To first order, $\hat u_k - u_k \approx -H_k^{-1}\,\partial \ell_k/\partial u_k$, so $\hat u_k$ has variance $J_k/H_k^2$ (the sandwich variance; Huber, 1967). Equating the two gives</p>
+$$\beta_k = \frac{H_k}{J_k}.$$
+<p>For the negative log-likelihood, $H_k = J_k$ is the Fisher information and $\beta_k = 1$, recovering the Bayesian posterior. Lyddon et al. (2019) evaluate $H_k$ and $J_k$ at an estimate of the expected count. Evaluating them at a bin of average intensity instead gives a closed form (Appendix C), and makes $\beta_k$ a function of $e_k$ and $c$ only, so it does not change what the loss estimates. The matching ignores the prior, which pools information across bins; we check the resulting coverage empirically (Section 5).</p>
+</div>
+<p class="note">The sentence in §4, "bin $k$ contributes precision $\beta_k H_k = H_k^2/J_k$", should then say "contributes <i>on average</i>", since it's $a_k$ that enters $\mathbf P$.</p>
+</main>
+</body>
+</html>

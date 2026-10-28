@@ -48,7 +48,7 @@ methods = ["DFD-CP", "R-INLA (eb)", "R-INLA (auto)"]
 keys = {"DFD-CP": "dfd", "R-INLA (eb)": "inla_eb", "R-INLA (auto)": "inla_auto"}   # names in the map files
 
 DATA, OUT = os.path.join(HERE, "data"), os.path.join(HERE, "output")
-METRICS = ["log_score", "coverage", "sq_err", "time_compute", "time_total"] + [f"pit{i}" for i in range(10)]
+METRICS = ["log_score", "pred_coverage", "sq_err", "time_compute", "time_total"] + [f"pit{i}" for i in range(10)]
 
 
 # ---------------------------------------------------------------- helpers (shared with exp2b.py)
@@ -79,7 +79,7 @@ def score(f, y_eval, scale, obs, seed):
     mean = scale * np.asarray(f.e)[obs] * (R[obs] @ w)
     pit = np.histogram(f.predictive_pit(y_eval, scale=scale, seed=seed)[obs], bins=10, range=(0, 1))[0] / obs.sum()
     ye = y_eval[obs]
-    return dict(log_score=lp.mean(), coverage=np.mean((ye >= lo) & (ye <= hi)), sq_err=np.mean((ye - mean) ** 2),
+    return dict(log_score=lp.mean(), pred_coverage=np.mean((ye >= lo) & (ye <= hi)), sq_err=np.mean((ye - mean) ** 2),
                 **{f"pit{i}": v for i, v in enumerate(pit)})
 
 
@@ -171,7 +171,7 @@ def run(tag, name, resolutions):
                 f, row = attempt(row, method, bins, basis, y_fit, split)
                 if f is not None:
                     row.update(score(f, y_eval, scale, obs, split))
-                    msg = f"time {row['time_compute']:7.2f}s  log score {row['log_score']:.4f}  coverage {row['coverage']:.3f}"
+                    msg = f"time {row['time_compute']:7.2f}s  log score {row['log_score']:.4f}"
                 else:
                     msg = row["status"]
                 cv.append(row)
@@ -187,7 +187,7 @@ def run(tag, name, resolutions):
 
     save(tag, full, cv)
     s = pd.read_csv(os.path.join(OUT, f"{tag}_cv_summary.csv"))
-    print(s[["dataset", "n1", "n2", "method", "log_score", "log_score_se", "coverage", "time_compute"]].round(4).to_string(index=False))
+    print(s[["dataset", "n1", "n2", "method", "log_score", "log_score_se", "time_compute"]].round(4).to_string(index=False))
 
 
 if __name__ == "__main__":

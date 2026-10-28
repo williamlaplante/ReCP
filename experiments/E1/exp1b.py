@@ -11,6 +11,7 @@ Outputs, in experiments/E1/output/ (rewritten after every fit, so partial runs a
 Look at them with view_run.ipynb.
 
 Run:  python experiments/E1/exp1b.py
+      python experiments/E1/exp1b.py --only DFD-CP    reruns DFD-CP only, keeping the other methods' results.
 """
 import os
 import sys
@@ -20,7 +21,7 @@ sys.path.append(HERE)
 
 import pandas as pd
 
-from exp1a import Bins, hat_basis, truths, methods, budget, OUT, available, simulate, run_one, save, warm_up
+from exp1a import Bins, hat_basis, truths, methods, budget, OUT, available, simulate, run_one, save, warm_up, only, kept
 
 
 # ---------------------------------------------------------------- settings
@@ -32,11 +33,12 @@ seeds = range(5)
 # ---------------------------------------------------------------- run
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    methods = available(methods)
+    todo, keep = only(methods)
+    methods = available(todo)
     warm_up(methods)
 
     keys = ["truth", "n_bins", "p"]
-    rows = []
+    rows = kept("exp1b", methods) if keep else []
     for truth in truths:
         active = list(methods)
         for n in grid_sizes:

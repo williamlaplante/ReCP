@@ -1,0 +1,164 @@
+--- main_prev.tex	2026-10-22 16:23:07.020530147 +0100
++++ /mnt/user-data/outputs/e2final/main.tex	2026-10-22 16:22:50.818663363 +0100
+@@ -31,7 +31,6 @@
+ \newcommand{\Q}{\mathbf{Q}}
+ 
+ \newcommand{\wl}[1]{\textcolor{blue}{[WL: #1]}}
+-\newcommand{\pend}{\textcolor{red}{?}}   % draft only: value pending the clmfires (2004--2007) run
+ 
+ % ---------------------------------------------------------------- macros added for this draft
+ % vectors and matrices
+@@ -132,10 +131,12 @@
+ However, the Poisson likelihood is not conjugate to the GP prior, so the posterior must be approximated.
+ \begin{figure}[t]
+   \centering
+-  \fbox{\parbox[c][2.2in][c]{0.95\columnwidth}{\centering\small\color{blue}
+-    [Placeholder for Figure 1. Suggestion: a point pattern on a fine grid; the true intensity; the posterior median from
+-    \inla{} and from \dfdcp{}, with their fit times; and \inla{} failing within the budget at the finest grid.]}}
+-  \caption{\wl{Teaser figure: the benefit of the method at a glance.}}
++  \includegraphics[width=\columnwidth]{figures/teaser.pdf}
++  \caption{One LGCP dataset on $256 \times 256$ bins, with $0.7$ events per bin on average: the true intensity relative to its average, the observed counts on the same scale, and the posterior medians from \dfdcp{} and \inla{}, with their compute times.
++%
++  Both recover the field (root mean squared error of the log relative intensity: $0.168$ and $0.161$), but \dfdcp{} is $7.5$ times faster.
++%
++  At $512 \times 512$ bins, \dfdcp{} fits in about $20$ seconds, while \inla{} does not finish within $10$ minutes (\Cref{sec:exp-scaling}).}
+   \label{fig:teaser}
+ \end{figure}
+ 
+@@ -767,11 +768,11 @@
+ \paragraph{Data.}
+ \texttt{bei} gives the locations of $3{,}604$ \emph{Beilschmiedia pendula} trees in a $1000 \times 500$\,m plot on Barro Colorado Island \citep{hubbell1983, condit1998}, a standard example in spatial point process modelling \citep{moller2007}.
+ %
+-\texttt{clmfires} gives the locations of forest fires in Castilla-La Mancha, Spain, an irregular region of about $400 \times 400$\,km.
++\texttt{gorillas} gives the locations of $647$ gorilla nests in the Kagwene Gorilla Sanctuary, Cameroon, an irregular region of about $5.5 \times 4.6$\,km \citep{funwigabga2012}.
+ %
+-Before 2004, many fires were recorded at the centroid of their district, which puts most of the 1998--2003 fires on a $10$\,km lattice; we keep the $3{,}836$ fires of 2004--2007, which are recorded at their own locations.
++We bin each pattern on three grids of square bins, each twice as fine as the previous one: $50$, $100$ and $200$ bins along the longer side for \texttt{bei}, and $32$, $64$ and $128$ for \texttt{gorillas}, which has fewer events (\Cref{app:exp}).
+ %
+-We bin each pattern on three grids of square bins, with about $1{,}250$, $5{,}000$ and $20{,}000$ bins inside the region (\Cref{app:exp}).
++\Cref{app:lansing} gives the results on a third pattern, \texttt{lansing}, whose intensity is close to constant.
+ 
+ \paragraph{Metric.}
+ Without the true intensity, we score predictions of held-out counts.
+@@ -787,18 +788,18 @@
+ \paragraph{Results.}
+ \Cref{tab:spatstat} reports the results.
+ %
+-Both methods improve greatly on Flat, and \inla{} has the lower NLPD in every setting, and on \pend{} of the $60$ splits.
++Both methods improve greatly on Flat, and \inla{} has the lower NLPD on each of the $60$ splits.
+ %
+-\dfdcp{} attains $97$, $92$ and $87\%$ of \inla{}'s improvement over Flat on \texttt{bei}, from the coarsest grid to the finest, and \pend{} on \texttt{clmfires}.
++\dfdcp{} attains $87$--$97\%$ of \inla{}'s improvement over Flat, and is $3.5$--$11$ times faster.
+ %
+-It is $6$--$11$ times faster on \texttt{bei}, and \pend{} on \texttt{clmfires}.
+-%
+-\inla{} with integration over hyperparameters gives the same NLPD to three decimals, at $2$--$2.8$ times the time of the plug-in version.
++\inla{} with integration over hyperparameters changes the NLPD by at most $0.001$ on average, at $1.7$--$2.8$ times the time of the plug-in version.
+ %
+ \Cref{fig:spatstat} shows the posterior medians on the finest grids.
+ %
+ That of \dfdcp{} is smoother and does not reach intensities as low: on \texttt{bei}, $1\%$ of bins have a posterior median relative intensity below $0.22$ for \dfdcp{} and below $0.033$ for \inla{}.
+ %
++On \texttt{gorillas}, most of the region has no nests, so that the offset rule of \Cref{sec:hyper} gives $c = 0$ in $27$ of the $30$ fits; the plain inverse link then keeps the intensity away from $0$ (\Cref{sec:losses}), and half of the bins have a posterior median above $0.16$ for \dfdcp{}, against $0.031$ for \inla{}.
++%
+ This agrees with the simulations, where \inla{} was more accurate on LGCP data (\Cref{sec:exp-accuracy}).
+ 
+ \begin{table*}[t]
+@@ -825,9 +826,9 @@
+              & $100 \times 50$  & 5{,}000  & 0.4502 (0.0033) & 0.3560 (0.0026) & 0.3475 (0.0028) & 0.92 & 0.46 & 3.31 \\
+              & $200 \times 100$ & 20{,}000 & 0.1567 (0.0013) & 0.1338 (0.0009) & 0.1303 (0.0009) & 0.87 & 2.40 & 15.30 \\
+ \midrule
+-\texttt{clmfires} & $48 \times 45$   & 1{,}311  & \pend{} & \pend{} & \pend{} & \pend{} & \pend{} & \pend{} \\
+-                  & $96 \times 91$   & 5{,}106  & \pend{} & \pend{} & \pend{} & \pend{} & \pend{} & \pend{} \\
+-                  & $192 \times 182$ & 20{,}004 & \pend{} & \pend{} & \pend{} & \pend{} & \pend{} & \pend{} \\
++\texttt{gorillas} & $32 \times 27$   & 727      & 0.5166 (0.0095) & 0.3130 (0.0032) & 0.2952 (0.0034) & 0.92 & 0.10 & 0.83 \\
++                  & $64 \times 53$   & 2{,}788  & 0.1860 (0.0037) & 0.1339 (0.0031) & 0.1274 (0.0030) & 0.89 & 0.60 & 2.62 \\
++                  & $128 \times 107$ & 11{,}066 & 0.0636 (0.0017) & 0.0495 (0.0014) & 0.0483 (0.0013) & 0.92 & 3.23 & 11.39 \\
+ \bottomrule
+ \end{tabular}
+ \end{table*}
+@@ -835,7 +836,7 @@
+ \begin{figure*}[t]
+   \centering
+   \includegraphics[width=\textwidth]{figures/spatstat.pdf}
+-  \caption{The events, and the posterior median of the relative intensity $\Lambda_k / e_k$ from \dfdcp{} and \inla{}, fitted on all the events, on the finest grids: $200 \times 100$ bins for \texttt{bei} and $192 \times 182$ for \texttt{clmfires}.
++  \caption{The events, and the posterior median of the relative intensity $\Lambda_k / e_k$ from \dfdcp{} and \inla{}, fitted on all the events, on the finest grids: $200 \times 100$ bins for \texttt{bei} and $128 \times 107$ for \texttt{gorillas}.
+ %
+   The colour scale is logarithmic and shared within each row; white bins are outside the region.}
+   \label{fig:spatstat}
+@@ -1262,10 +1263,10 @@
+ \paragraph{Predictive distributions.}
+ The NLPD of \dfdcp{} uses the mixture of Poisson distributions over $40$ equally spaced quantiles of the truncated marginal of $\Atk$; that of \inla{} uses Gauss--Hermite quadrature over the Gaussian marginal of its linear predictor.
+ 
+-\paragraph{Point patterns (\Cref{sec:exp-spatstat}).}
+-The patterns and their regions are exported from the R package \texttt{spatstat.data}; for \texttt{clmfires}, we keep the fires dated from 1 January 2004.
++\paragraph{Point patterns (\Cref{sec:exp-spatstat,app:lansing}).}
++The patterns and their regions are exported from the R package \texttt{spatstat.data}, without their marks (species for \texttt{lansing}; group, season and date for \texttt{gorillas}).
+ %
+-Coordinates are rescaled so that the longer side of the bounding box of $S$ has length $1$, and the box is divided into square bins, $50$, $100$ or $200$ along its longer side for \texttt{bei}, and $48$, $96$ or $192$ for \texttt{clmfires}.
++Coordinates are rescaled so that the longer side of the bounding box of $S$ has length $1$, and the box is divided into square bins, $50$, $100$ or $200$ along its longer side for \texttt{bei}, and $32$, $64$ or $128$ for \texttt{gorillas} and \texttt{lansing}.
+ %
+ A bin crossed by the boundary has $|S_k|$ equal to its area inside $S$, computed with $4 \times 4$ points per bin, and bins outside $S$ are left out, as missing counts for \inla{}.
+ %
+@@ -1276,15 +1277,59 @@
+ For each split, $e_k$ is computed from the kept events, and the predictive distribution of a held-out count is that of the NLPD above, with $e_k$ replaced by $e_k/4$; Flat predicts $\Pois(e_k/4)$.
+ %
+ Times are averaged over the $10$ fits on the kept events.
++%
++We also tried \texttt{clmfires}, forest fires in Castilla-La Mancha, Spain, and dropped it: many fires were recorded at the centroid of their district, which puts most of its locations, including $55\%$ of those of 2004--2007, on a $10$\,km lattice, and both methods reproduce this lattice on fine grids.
+ 
+ \paragraph{Code.}
+ In the code repository, the experiments are in the folder \texttt{experiments/E1}: \texttt{exp1a.py} for \Cref{sec:exp-accuracy}, \texttt{exp1b.py} for \Cref{sec:exp-scaling} \texttt{exp1c.py} for \Cref{sec:exp-links}, and \texttt{exp1d.py} for \Cref{app:losscompare}.
+ %
+-The experiments of \Cref{sec:exp-spatstat} are in \texttt{experiments/E2}: \texttt{get\_data.R} exports the patterns, \texttt{exp2a.py} and \texttt{exp2b.py} fit \texttt{bei} and \texttt{clmfires}, and \texttt{exp2\_summary.py} gives \Cref{tab:spatstat}.
++The experiments of \Cref{sec:exp-spatstat,app:lansing} are in \texttt{experiments/E2}: \texttt{get\_data.R} exports the patterns, \texttt{exp2a.py}, \texttt{exp2b.py} and \texttt{exp2c.py} fit \texttt{bei}, \texttt{lansing} and \texttt{gorillas}, and \texttt{exp2\_summary.py} gives \Cref{tab:spatstat,tab:lansing}.
++%
++The data of \Cref{fig:teaser} are produced by \texttt{experiments/E1/fig1.py}.
+ %
+ \dfdcp{} is implemented in \texttt{inference/dfd.py}, the Bregman loss in \texttt{inference/bregman.py}, and the identity-link method in \texttt{inference/dfd\_forward.py}.
+ %
+-\Cref{fig:criteria,fig:scaling,fig:spatstat} are produced by \texttt{paper/make\_figures.py}.
++\Cref{fig:teaser,fig:criteria,fig:scaling,fig:spatstat,fig:lansing} are produced by \texttt{paper/make\_figures.py}.
++
++\section{A pattern with a nearly constant intensity}
++\label{app:lansing}
++
++\texttt{lansing} gives the locations of $2{,}251$ trees of six species in a $924 \times 924$\,ft plot in Lansing Woods, Michigan \citep{gerrard1969}; we pool the species.
++%
++We bin it on $32 \times 32$, $64 \times 64$ and $128 \times 128$ bins, and otherwise follow \Cref{sec:exp-spatstat}.
++%
++Neither method improves on Flat (\Cref{tab:lansing}): at every grid, the three NLPDs are within $0.002$ of each other, so that at these scales the pooled intensity is close to constant.
++%
++\inla{} has the lower NLPD on $24$ of the $30$ splits, and the NLPD of \dfdcp{} is at most $0.002$ above that of Flat.
++%
++The posterior median of \dfdcp{} varies more than that of \inla{} (\Cref{fig:lansing}): $98\%$ of bins lie between $0.67$ and $1.72$ for \dfdcp{}, against $0.87$ and $1.23$ for \inla{}.
++%
++\dfdcp{} is $4.5$--$6$ times faster.
++
++\begin{table}[ht]
++\centering
++\caption{\texttt{lansing}: NLPD of held-out counts, per bin, mean (standard error) over $10$ thinning splits, and compute time per fit, as in \Cref{tab:spatstat}.}
++\label{tab:lansing}
++\small
++\begin{tabular}{lrccccc}
++\toprule
++ & & \multicolumn{3}{c}{NLPD} & \multicolumn{2}{c}{Time (s)} \\
++\cmidrule(lr){3-5}\cmidrule(lr){6-7}
++Grid & $K$ & Flat & \dfdcp{} & \inla{} & \dfdcp{} & \inla{} \\
++\midrule
++$32 \times 32$   & 1{,}024  & 0.8558 (0.0063) & 0.8579 (0.0065) & 0.8560 (0.0062) & 0.14 & 0.83 \\
++$64 \times 64$   & 4{,}096  & 0.3521 (0.0031) & 0.3521 (0.0031) & 0.3520 (0.0031) & 0.57 & 2.56 \\
++$128 \times 128$ & 16{,}384 & 0.1262 (0.0013) & 0.1264 (0.0013) & 0.1262 (0.0013) & 2.22 & 12.84 \\
++\bottomrule
++\end{tabular}
++\end{table}
++
++\begin{figure}[ht]
++  \centering
++  \includegraphics[width=0.8\textwidth]{figures/spatstat_appendix.pdf}
++  \caption{\texttt{lansing}: the events, and the posterior median of the relative intensity from \dfdcp{} and \inla{}, fitted on all the events, on $128 \times 128$ bins, as in \Cref{fig:spatstat}.}
++  \label{fig:lansing}
++\end{figure}
+ 
+ \section{Additional results}
+ \label{app:results}
