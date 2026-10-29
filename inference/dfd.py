@@ -1,4 +1,4 @@
-"""DFD-CP v2.3: Cox process with a Gaussian field on the offset inverse relative intensity, DFD generalised posterior.
+"""DFD-CP v2.4: Cox process with a Gaussian field on the offset inverse relative intensity, DFD generalised posterior.
 (v1, plug-in weights with two solves, is archived in archive/dfd_v1.py.)
 
 Model:      y_k ~ Pois(Lambda_k),  Lambda_k = e_k r_k,  r_k = lambda_k / lambda_bar = 1 / z_k - c,
@@ -22,13 +22,18 @@ Tuning:     binomial thinning  y_tr ~ Bin(y, q),  y_te = y - y_tr  (independent 
             Y'_k = y_te_k + c (1-q) e_k,  L'_k = (1-q) e_k / z_k(y_tr),
             psi = (log range, log sigma[, atanh rho]),  pi = PC priors on (range, sigma) as in R-INLA.
             L-BFGS with the exact gradient of S by the adjoint method (one extra solve per split), started at
-            sigma = 0.5 and at sigma = 2 (keeping the better optimum: S can have several local optima, v2.3);
+            sigma = 0.5 (default); sigma0 = (0.5, 2.0) also starts at sigma = 2 and keeps the better optimum, since S can
+            have several local optima (used for the point patterns, experiments/E2; v2.4: one start by default);
             range >= half the node spacing (v2.2; was 2 node spacings, where L-BFGS could stall on very clustered data).
 Spread:     theta_s = P^{-1} (b + R eps_1 + A^T (sqrt(tau) ⊙ eps_2)) ~ N(m, P^{-1}),  Q = R R^T  (perturb-and-solve);
             intervals from the marginal of z_k truncated to (0, 1/c] (closed-form quantiles), mapped by r = 1/z - c.
-Numerics:   everything sparse; every solve is one sparse Cholesky (CHOLMOD via scikit-sparse if installed, else SuperLU).
+Numerics:   everything sparse; every solve is one sparse Cholesky (CHOLMOD via scikit-sparse).  Without scikit-sparse,
+            importing this module raises an error, unless DFDCP_ALLOW_SUPERLU=1 is set: then SciPy's SuperLU is used,
+            with a warning (4-6x slower; do not report those times).
 """
+import os
 import time
+import warnings
 from types import SimpleNamespace
 
 import numpy as np
@@ -47,6 +52,13 @@ except ImportError:
         from sksparse.cholmod import cholesky as cholmod        # scikit-sparse 0.4: callable factor
     except ImportError:
         cholmod = None
+
+if cholmod is None:
+    if os.environ.get("DFDCP_ALLOW_SUPERLU") != "1":
+        raise ImportError("DFD-CP: CHOLMOD (scikit-sparse) not found. Activate the conda env DSM (conda activate DSM). "
+                          "To run with SciPy's SuperLU anyway (4-6x slower; times not comparable), set DFDCP_ALLOW_SUPERLU=1.")
+    warnings.warn("DFD-CP: CHOLMOD not found, using SciPy's SuperLU (4-6x slower): do not report these compute times.",
+                  stacklevel=2)
 
 Z_MIN = 1e-3           # floor on z in the tuning score (z <= 0 can occur before truncation)
 R_MIN = 1e-6           # floor on the relative rate in the outputs (r = 0 at the bound z = 1/c)
@@ -108,7 +120,7 @@ def ar1(T, rho):
 
 
 class DFDCP:
-    version = "v2.3"
+    version = "v2.4"
 
     def __init__(self, basis, bins, q=0.8, n_splits=1, seed=0, n_samples=500,
                  prior_range=(0.05, 0.05), prior_sigma=(2.0, 0.05), c="typical", mu0=None, m_quad=2):
@@ -206,7 +218,7 @@ class DFDCP:
             grad += [lam @ (D @ (self.mu0 - s.m)) for D in dQ]
         return S / len(Y_tr), grad / len(Y_tr)
 
-    def tune(self, Y_tr, Y_te, range0=None, sigma0=(0.5, 2.0), rho0=0.5):
+    def tune(self, Y_tr, Y_te, range0=None, sigma0=(0.5,), rho0=0.5):
         """L-BFGS-B on psi, minimising -(S + log pi) per bin, from each starting sigma in sigma0; keeps the best."""
         x0, x1, y0, y1 = self.bins.extent
         diam = np.hypot(x1 - x0, y1 - y0)
@@ -232,7 +244,7 @@ class DFDCP:
         return best.x
 
     # ---------------------------------------------------------------- end-to-end
-    def fit(self, y, range0=None, sigma0=(0.5, 2.0), rho0=0.5, psi=None):
+    def fit(self, y, range0=None, sigma0=(0.5,), rho0=0.5, psi=None):
         """y: (K,) or (T, K) counts.  Set c, tune (range, sigma[, rho]), then the posterior at those values.
         psi: fixed (log range, log sigma[, atanh rho]) instead of tuning."""
         t0 = time.time()

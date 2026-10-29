@@ -64,7 +64,7 @@ def load(name, n1):
 def fit(method, bins, basis, y, seed):
     """Fit one method; return it and its timings / hyperparameters (as in E1)."""
     if method == "DFD-CP":
-        f = DFDCP(basis, bins, seed=seed).fit(y)
+        f = DFDCP(basis, bins, seed=seed).fit(y, sigma0=(0.5, 2.0))   # two starting values of sigma (real data: several optima)
         return f, dict(time_compute=f.t_fit, time_total=f.t_fit, range=f.range, sigma=f.sigma, c=f.c, version=f.version)
     f = RINLA(bins, n_nodes=basis.shape, int_strategy="eb" if "eb" in method else "auto", timeout=budget).fit(y)
     return f, dict(time_compute=f.t_run, time_total=f.t_total,
