@@ -11,8 +11,10 @@ Loss:       forward DFD,  E_q[(p(y+1)/p(y) - q(y+1)/q(y))^2]  (proper; zero only
 Weights:    beta_k = H / J of this loss at Lambda = e_k (data-free; posterior variance = sandwich variance),
             H = 2 E[1/(y+1)^2],  J = Var of the gradient  (beta_forward; sums over the Poisson pmf).
 Posterior:  P = Q + A^T diag(tau) A,   P m = Q 1 + A^T nu   (ONE solve);  theta | y ~ N(m, P^{-1}) truncated to z > 0.
-Tuning:     as DFD-CP: binomial thinning, held-out Poisson score  S = sum_k y_te_k log L_k - L_k,  L_k = (1-q) e_k z_k(y_tr),
-            PC priors, L-BFGS with the exact adjoint gradient.
+Tuning:     as DFD-CP (v3.0): binomial thinning; stage 1, the plug-in held-out Poisson score
+            S = sum_k y_te_k log L_k - L_k,  L_k = (1-q) e_k z_k(y_tr);  stage 2 (default), the held-out predictive log
+            score of inference/dfd.py with the identity link r = z and z truncated to (0, inf).  PC priors; L-BFGS-B with
+            exact adjoint gradients.  Variances exact by selected inversion, as DFD-CP.
 Outputs:    intervals from the marginal of z_k truncated to (0, inf) (closed-form quantiles), r = z.
 """
 import numpy as np
@@ -74,6 +76,10 @@ class DFDCPForward(DFDCP):
     def link(self, z):
         """Relative rate r = lambda / lambda_bar = z  (floored at R_MIN)."""
         return np.maximum(z, R_MIN)
+
+    def drate(self, z):
+        """d r / d z for r = link(z) (0 where the floor R_MIN is active); used by the predictive tuning score."""
+        return np.where(z > R_MIN, 1.0, 0.0)
 
     def rate_interval(self, level=0.95):
         """(lo, median, hi) of r_k = z_k, from the marginal of z_k truncated to (0, inf)."""

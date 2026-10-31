@@ -10,5 +10,9 @@ nohup.out
 claude-tests/
 
 # macOS
-.DS_StoreClaude outputs/
+.DS_Store
+Claude outputs/
 rerun_logs/
+
+# BCI data (downloaded by hand from Dryad; see experiments/E3/get_data.R)
+experiments/E3/data/
