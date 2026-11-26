@@ -57,7 +57,7 @@ Covariates: z = A theta + Xs beta,  beta ~ N(0, coef_sd^2 I),  Xs = X standardis
 Numerics:   everything sparse; every solve is one sparse Cholesky (CHOLMOD via scikit-sparse); for T = 1, Q and P are
             assembled on one fixed sparsity pattern (that of C + G + H + A^T A).  Requires scikit-sparse (selinv and
             numba only for variances="exact").  Without scikit-sparse, importing this module raises an error, unless
-            ReCP_ALLOW_SUPERLU=1 is set: then SciPy's SuperLU is used, with a warning (slower; do not report those times).
+            RECP_ALLOW_SUPERLU=1 is set: then SciPy's SuperLU is used, with a warning (slower; do not report those times).
 """
 import os
 import time
@@ -82,9 +82,9 @@ except ImportError:
         cholmod = None
 
 if cholmod is None:
-    if os.environ.get("ReCP_ALLOW_SUPERLU") != "1":
+    if os.environ.get("RECP_ALLOW_SUPERLU") != "1":
         raise ImportError("ReCP: CHOLMOD (scikit-sparse) not found. Activate the conda env DSM (conda activate DSM). "
-                          "To run with SciPy's SuperLU anyway (4-6x slower; times not comparable), set ReCP_ALLOW_SUPERLU=1.")
+                          "To run with SciPy's SuperLU anyway (4-6x slower; times not comparable), set RECP_ALLOW_SUPERLU=1.")
     warnings.warn("ReCP: CHOLMOD not found, using SciPy's SuperLU (4-6x slower): do not report these compute times.",
                   stacklevel=2)
 
