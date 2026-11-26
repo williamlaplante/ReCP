@@ -1,11 +1,11 @@
 """Exact-Bayes reference for ReCP: the posterior of the ReCP model with the Poisson likelihood in place of the
 generalised-Bayes loss, sampled by Hamiltonian Monte Carlo, with the prior, offsets and hyperparameters fixed at those
-of a fitted DFDCP (ReCP-GB).  ReCP-GB vs this sampler isolates the cost of the loss, as R-INLA vs LGCPMCMC isolates
+of a fitted ReCP (ReCP-GB).  ReCP-GB vs this sampler isolates the cost of the loss, as R-INLA vs LGCPMCMC isolates
 the cost of the Laplace approximation (inference/mcmc.py).
 
 Model:  y_k ~ Pois(Lambda_k),  Lambda_k = e_k (g_k / z_k - c_k),  z = A theta,  theta ~ N(mu, Q^{-1}) truncated to
         0 < z_k <= z_hi for every bin k  (z_hi = 1 with the plug-in offset: r_k = 0 there),
-        with A, mu, Q (at the tuned range and sd), c_k, g_k, e_k those of the DFDCP fit f.
+        with A, mu, Q (at the tuned range and sd), c_k, g_k, e_k those of the ReCP fit f.
         log p(theta | y) = -1/2 (theta - mu)^T Q (theta - mu) + sum_k [y_k log Lambda_k - Lambda_k] + const on the domain.
 Sampler: HMC with mass matrix M = P, the precision of the ReCP-GB Gaussian (one sparse factorisation, reused);
         momentum p = R eps1 + A^T (sqrt(tau) eps2) ~ N(0, P) by perturb-and-solve; integration time T ~ U(pi/4, 3 pi/4),
@@ -18,7 +18,7 @@ Sampler: HMC with mass matrix M = P, the precision of the ReCP-GB Gaussian (one 
         A step with more than max_bounce reflections (a narrow wedge between near-parallel walls) ends the trajectory as
         a rejection; the criterion is the same for the reversed path, so the chain still targets the posterior.
 Diagnostics on z (every bin): split R-hat and ESS (inference/mcmc.py).
-Outputs as DFDCP: rate_interval(level), predictive_logpmf(y_new, scale).
+Outputs as ReCP: rate_interval(level), predictive_logpmf(y_new, scale).
 """
 import time
 
@@ -31,7 +31,7 @@ from inference.mcmc import split_rhat, ess
 class ReCPMCMC:
     def __init__(self, f, n_chains=4, n_warmup=300, n_samples=500, target_accept=0.8, seed=0, timeout=None,
                  max_leapfrog=200, max_bounce=500):
-        """f: a fitted DFDCP (T = 1, no covariates)."""
+        """f: a fitted ReCP (T = 1, no covariates)."""
         assert f.T == 1 and not f.n_cov
         self.f = f
         self.n_chains, self.n_warmup, self.n_samples = n_chains, n_warmup, n_samples

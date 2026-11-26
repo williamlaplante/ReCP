@@ -1,6 +1,6 @@
 """Predictive distribution of new counts,  y_k ~ Pois(mu_k),  mu_k = s e_k r_k  with r_k from the posterior,
 written as a finite mixture over rate nodes:  p(y_k) = sum_j w_j Pois(y_k; mu_kj).
-Used by DFDCP and RINLA (each supplies its own nodes mu (K, n) and weights w (n,)).  s rescales the exposure,
+Used by ReCP and RINLA (each supplies its own nodes mu (K, n) and weights w (n,)).  s rescales the exposure,
 e.g. s = (1 - q) / q to forecast the held-out part of a thinning from a fit on the kept part."""
 import numpy as np
 from scipy.special import gammaln, logsumexp, pdtr, xlogy

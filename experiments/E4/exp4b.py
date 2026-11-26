@@ -2,7 +2,7 @@
 covariates of this pattern (spatstat.data::bei.extra; Moller & Waagepetersen).
 
 Same pattern, grids (50 x 25, 100 x 50, 200 x 100 bins), thinning splits and seeds as experiments/E2/exp2a.py, so that
-the held-out NLPDs can be set against those of the same methods without covariates (exp4_summary.py).  DFD-CP is
+the held-out NLPDs can be set against those of the same methods without covariates (exp4_summary.py).  ReCP is
 tuned as in E2 (two starting standard deviations, 0.5 and 2).  Covariates: the average over each bin of the bilinear
 interpolation of the bei.extra images (5 m pixels), standardised over the bins by each method.
 
@@ -11,7 +11,7 @@ Outputs, in experiments/E4/output/:  exp4b_bei_<n1>_{full,cv_runs,cv_summary}.cs
 
 Run (from the repo root, after  Rscript experiments/E2/get_data.R  and  Rscript experiments/E4/get_data.R):
     python experiments/E4/exp4b.py                    both methods, all three grids, 10 splits (~10 min)
-    python experiments/E4/exp4b.py --only DFD-CP      one method (the other's rows are kept)
+    python experiments/E4/exp4b.py --only ReCP      one method (the other's rows are kept)
 """
 import os
 import sys
@@ -27,7 +27,7 @@ import pandas as pd
 import covfit
 from exp2a import load, DATA as DATA_E2
 
-methods = ["DFD-CP", "R-INLA (eb)"]
+methods = ["ReCP", "R-INLA (eb)"]
 NAMES = ["elev", "grad"]
 GRIDS = [50, 100, 200]
 
@@ -40,7 +40,7 @@ if __name__ == "__main__":
     args = ap.parse_args()
     todo = list(args.only or methods)
     if shutil.which("Rscript") is None:
-        print("Rscript not found: running DFD-CP only", flush=True)
+        print("Rscript not found: running ReCP only", flush=True)
         todo = [m for m in todo if not m.startswith("R-INLA")]
     keep = [m for m in methods if m not in todo] if args.only else None
 

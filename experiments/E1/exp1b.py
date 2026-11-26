@@ -1,4 +1,4 @@
-"""Experiment 1b: how DFD-CP and R-INLA scale with the grid size, on simulated data from two true models.
+"""Experiment 1b: how ReCP and R-INLA scale with the grid size, on simulated data from two true models.
 
 Grid sizes n (n x n bins, (n+1)^2 basis nodes), 3.5 expected events per bin (the total grows with the grid), 5 seeds.
 Every fit gets the same time budget. A method that goes over it (on any seed) is not run on larger grids
@@ -11,7 +11,7 @@ Outputs, in experiments/E1/output/ (rewritten after every fit, so partial runs a
 Look at them with view_run.ipynb.
 
 Run:  python experiments/E1/exp1b.py
-      python experiments/E1/exp1b.py --only DFD-CP    reruns DFD-CP only, keeping the other methods' results.
+      python experiments/E1/exp1b.py --only ReCP    reruns ReCP only, keeping the other methods' results.
 """
 import os
 import sys

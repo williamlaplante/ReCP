@@ -2,7 +2,7 @@
 
 Model:  y_k ~ Pois(e_k exp(f_k)),  f ~ GP(m, s^2 Matern_{3/2}(l)),  f_k = f(centre of bin k),
         e_k = lambda_bar |S_k| as for the other methods (data.exposure), so that exp(f_k) is the relative rate r_k.
-        The SPDE prior of R-INLA and DFD-CP is Matern with nu = 1; GPyTorch has nu in {1/2, 3/2, 5/2}, so nu = 3/2.
+        The SPDE prior of R-INLA and ReCP is Matern with nu = 1; GPyTorch has nu in {1/2, 3/2, 5/2}, so nu = 3/2.
 q:      q(u) = N(m_u, S) on the function values u at a fixed regular grid of inducing points, n_ind (default 32) along the
         longer side of the window and the same spacing along the other (32 x 32 on a square; 17 Nov 2026) (whitened,
         GPyTorch's VariationalStrategy); m, s, l chosen by maximising the ELBO with the variational parameters.

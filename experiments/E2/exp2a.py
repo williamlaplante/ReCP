@@ -1,4 +1,4 @@
-"""Experiment 2a: DFD-CP and R-INLA on the bei point pattern (no truth), scored on held-out counts.
+"""Experiment 2a: ReCP and R-INLA on the bei point pattern (no truth), scored on held-out counts.
 (exp2b.py and exp2c.py run the same protocol on lansing and gorillas, with the helpers here.)
 
 bei: Beilschmiedia pendula trees, Barro Colorado Island, 1000 x 500 m (spatstat.data, exported by get_data.R).
@@ -6,7 +6,7 @@ Binned at three resolutions (n1 square bins along the longer side; bins outside 
 At each resolution:
   full fit       every method on all the counts: maps (posterior median and 95% interval of the relative rate),
                  hyperparameters, time.
-  thinning CV    10 outer splits  y = y_fit + y_eval,  y_fit ~ Bin(y, q_out)  (seeds independent of DFD-CP's own tuning
+  thinning CV    10 outer splits  y = y_fit + y_eval,  y_fit ~ Bin(y, q_out)  (seeds independent of ReCP's own tuning
                  split).  Fit on y_fit, forecast y_eval ~ Pois(s e_k r_k) with s = (1 - q_out) / q_out, and score it on
                  the bins inside the window: log score per bin, 95% predictive-interval coverage of the counts,
                  randomised PIT (10-bin histogram), squared error of the predictive mean, time.
@@ -20,7 +20,7 @@ Outputs, in experiments/E2/output/ (rewritten after every fit, so partial runs a
 Look at them with view_run.ipynb.
 
 Run:  Rscript experiments/E2/get_data.R   (once),   then   python experiments/E2/exp2a.py
-      python experiments/E2/exp2a.py --only DFD-CP    reruns DFD-CP only, keeping the other methods' results.
+      python experiments/E2/exp2a.py --only ReCP    reruns ReCP only, keeping the other methods' results.
 """
 import os
 import sys
@@ -36,7 +36,7 @@ import pandas as pd
 
 from basis import hat_basis
 from data import bin_pattern
-from inference import DFDCP, RINLA
+from inference import ReCP, RINLA
 
 
 # ---------------------------------------------------------------- settings (shared with exp2b.py)
@@ -45,9 +45,9 @@ q_out = 0.8                                                     # fraction kept 
 budget = 600.0                                                  # seconds per fit
 TIME_OUTLIER = 5.0                                              # a fit > 5x the median time of the others: stalled
 
-methods = ["DFD-CP", "R-INLA (eb)", "R-INLA (auto)"]
+methods = ["ReCP", "R-INLA (eb)", "R-INLA (auto)"]
 EXTRA = ["SVGP"]                                                # run only on request:  --only SVGP  (16 Nov 2026)
-keys = {"DFD-CP": "dfd", "R-INLA (eb)": "inla_eb", "R-INLA (auto)": "inla_auto", "SVGP": "svgp"}   # names in the map files
+keys = {"ReCP": "recp", "R-INLA (eb)": "inla_eb", "R-INLA (auto)": "inla_auto", "SVGP": "svgp"}   # names in the map files
 
 DATA, OUT = os.path.join(HERE, "data"), os.path.join(HERE, "output")
 METRICS = ["log_score", "pred_coverage", "sq_err", "time_compute", "time_total"] + [f"pit{i}" for i in range(10)]
@@ -73,8 +73,8 @@ def fit(method, bins, basis, y, seed):
             raise subprocess.TimeoutExpired("SVGP", budget)
         return f, dict(time_compute=f.t_fit, time_total=f.t_fit, range=f.range, sigma=f.sigma, n_iter=f.n_iter,
                        converged=f.converged, hit_budget=f.hit_budget, n_inducing=f.n_inducing)
-    if method == "DFD-CP":
-        f = DFDCP(basis, bins, seed=seed).fit(y, sigma0=(0.5, 2.0))   # two starting values of sigma (real data: several optima)
+    if method == "ReCP":
+        f = ReCP(basis, bins, seed=seed).fit(y, sigma0=(0.5, 2.0))   # two starting values of sigma (real data: several optima)
         return f, dict(time_compute=f.t_fit, time_total=f.t_fit, range=f.range, sigma=f.sigma, c=f.c_typical, version=f.version,
                        at_bound=f.at_bound)
     f = RINLA(bins, n_nodes=basis.shape, int_strategy="eb" if "eb" in method else "auto", timeout=budget).fit(y)
@@ -155,7 +155,7 @@ def run(tag, name, resolutions):
     os.makedirs(OUT, exist_ok=True)
     todo = list(args.only or methods)
     if shutil.which("Rscript") is None:
-        print("Rscript not found: running DFD-CP only", flush=True)
+        print("Rscript not found: running ReCP only", flush=True)
         todo = [m for m in todo if not m.startswith("R-INLA")]
 
     # Results kept from earlier runs (methods not rerun)

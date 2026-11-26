@@ -1,4 +1,4 @@
-"""Experiment 5 data: point patterns from outside the LGCP literature, where DFD-CP's inverse link might fit better.
+"""Experiment 5 data: point patterns from outside the LGCP literature, where ReCP's inverse link might fit better.
 
 porto       Taxi pick-ups in Porto, 2013-14 (ECML/PKDD 2015 challenge; Moreira-Matias et al. 2013), as in the Cox-process
             papers of John & Hensman (2018), Donner & Opper (2018) and Aglietti et al. (2019): the first GPS point of

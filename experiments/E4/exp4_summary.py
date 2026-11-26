@@ -6,7 +6,7 @@ for the species) and the flat baseline of E2 / E3 (exp2_table.csv, exp3_table.cs
     exp4_nlpd.csv     held-out NLPD per bin (mean and standard error over the splits both runs have), Flat, each method
                       without and with covariates, and their mean time per fit
     exp4_effects.csv  full fits: each covariate's average partial effect on the log intensity (per sd), with 95%
-                      interval, for both methods (R-INLA: beta; DFD-CP: beta * mean d log r / d z), and the coefficients
+                      interval, for both methods (R-INLA: beta; ReCP: beta * mean d log r / d z), and the coefficients
                       on each method's own scale
 Run from the repo root, after exp4b.py / exp4c.py:   python experiments/E4/exp4_summary.py
 """
@@ -19,7 +19,7 @@ import pandas as pd
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "output")
 E2, E3 = os.path.join(HERE, "../E2/output"), os.path.join(HERE, "../E3/output")
-METHODS = ["DFD-CP", "R-INLA (eb)"]
+METHODS = ["ReCP", "R-INLA (eb)"]
 se = lambda v: np.std(v, ddof=1) / np.sqrt(len(v)) if len(v) > 1 else np.nan
 
 
@@ -70,7 +70,7 @@ for path in sorted(glob.glob(os.path.join(OUT, "exp4[bc]_*_cv_runs.csv"))):
     if "status" in cv:
         cv = cv[cv["status"] == "ok"]
     for m in METHODS:
-        k = "dfd" if m == "DFD-CP" else "inla"
+        k = "recp" if m == "ReCP" else "inla"
         w = cv[cv["method"] == m].set_index("split") if len(cv) else pd.DataFrame()
         b = base[(base["method"] == m) & (base["status"] == "ok")].set_index("split") if base is not None else pd.DataFrame()
         common = w.index.intersection(b.index) if len(w) and len(b) else w.index if len(w) else []

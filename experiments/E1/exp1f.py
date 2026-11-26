@@ -5,7 +5,7 @@ MCMC (inference/mcmc.py) samples the posterior of the binned LGCP that R-INLA fi
 the hyperparameters fixed, as in Taylor & Diggle (2014):
     --hyper inla  (default)  at R-INLA (eb)'s estimates for the same dataset, read from output/exp1a_runs.csv.  MCMC is
                              then the exact counterpart of R-INLA (eb): the gap between the two is the error of the
-                             Laplace approximation, and the gap to DFD-CP is due to the model and loss.
+                             Laplace approximation, and the gap to ReCP is due to the model and loss.
     --hyper true             at the true range and sd (LGCP truth only).
 Each fit runs 4 chains of 300 warm-up and 500 kept iterations; R-hat (max over bins) and ESS (min over bins) are recorded.
 

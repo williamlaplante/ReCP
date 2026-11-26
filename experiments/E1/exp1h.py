@@ -1,7 +1,7 @@
 """Experiment 1h: exact-Bayes reference for ReCP (inference/mcmc_recp.py) on the datasets of exp1a (64 x 64 bins;
 inverse-link and LGCP truths; 0.35, 3.5 and 35 expected events per bin; same seeds, hence the same data).
 
-For each dataset: ReCP-GB (DFDCP, as in exp1a), then ReCP-MCMC, the posterior of the same ReCP model (same prior,
+For each dataset: ReCP-GB (ReCP, as in exp1a), then ReCP-MCMC, the posterior of the same ReCP model (same prior,
 offsets c_k and tuned hyperparameters) with the Poisson likelihood in place of the generalised-Bayes loss, sampled by
 HMC (4 chains, 300 warm-up + 500 kept).  ReCP-GB vs ReCP-MCMC isolates the cost of the loss, as R-INLA vs MCMC
 (exp1f) isolates the cost of the Laplace approximation.  Both are scored with exp1a.score; R-hat, ESS, acceptance,
@@ -25,7 +25,7 @@ import pandas as pd
 
 from basis import hat_basis
 from data import Bins, exposure
-from inference import DFDCP
+from inference import ReCP
 from inference.mcmc_recp import ReCPMCMC
 import exp1a
 
@@ -57,7 +57,7 @@ if __name__ == "__main__":
                 y, Lam, y_new = exp1a.simulate(truth, bins, seed, epb)
                 rate_true = Lam / np.asarray(exposure(y, bins))
                 base = dict(truth=truth, events_per_bin=epb, n_bins=exp1a.n_bins, seed=seed)
-                f = DFDCP(basis, bins, n_splits=exp1a.n_splits, seed=seed).fit(y)
+                f = ReCP(basis, bins, n_splits=exp1a.n_splits, seed=seed).fit(y)
                 rows.append({**base, "method": "ReCP-GB", "status": "ok", "time_compute": f.t_fit, "range": f.range,
                              "sigma": f.sigma,
                              **exp1a.score(f, rate_true, y_new, save=exp1a.map_path(args.out, truth, epb, seed, "ReCP-GB"))})

@@ -1,4 +1,4 @@
-"""Experiment 3 (v10: maps and marginals of every fit saved, splits included): DFD-CP and R-INLA on the full Barro Colorado Island (BCI) 50-ha plot, on fine grids.
+"""Experiment 3 (v10: maps and marginals of every fit saved, splits included): ReCP and R-INLA on the full Barro Colorado Island (BCI) 50-ha plot, on fine grids.
 
 Data: all live trees (or one species) of census 6 (2005-06) of the BCI plot (Condit et al. 2019, doi:10.15146/5xcp-0d46),
 1000 x 500 m, converted by get_data.R.  This is the plot and census of Sorbye et al. (2019, JRSS C), who fitted
@@ -10,20 +10,20 @@ Protocol and scores as in experiments/E2/exp2a.py (whose helpers are used):
   full fit       each method on all the counts: maps (posterior median and 95% interval of the relative rate), time.
   thinning CV    n_cv splits  y = y_fit + y_eval,  y_fit ~ Bin(y, 0.8): fit on y_fit, score the forecast of y_eval
                  (log score per bin, 95% predictive-interval coverage, randomised PIT, squared error), time.
-Methods: DFD-CP and R-INLA with plug-in hyperparameters ("eb"); R-INLA integrating over them ("auto") is left out,
+Methods: ReCP and R-INLA with plug-in hyperparameters ("eb"); R-INLA integrating over them ("auto") is left out,
 as it exceeded the budget already at 384 x 384 bins (exp1b).  Each fit has a time budget (--budget, default 600 s);
 a method whose full fit exceeds it is not run on the splits.
-DFD-CP's tuning starts at a range of --range0 metres (default 50 m) instead of its default (0.2 x the diameter of the
+ReCP's tuning starts at a range of --range0 metres (default 50 m) instead of its default (0.2 x the diameter of the
 region, about 224 m here): from the default start, L-BFGS-B stops at a poorer local optimum of the tuning objective
 (range about 140 m), while starts from 5 to 140 m all reach the better one (range about 9.5 m).
-Its standard deviation starts at --sigma0 (default one start, 0.5, the default of DFD-CP; E2 also starts at 2).
+Its standard deviation starts at --sigma0 (default one start, 0.5, the default of ReCP; E2 also starts at 2).
 
 Outputs, in experiments/E3/output/ (rewritten after every fit, so partial runs are kept), <tag> = exp3_<pattern>_<n1>x<n2>:
     <tag>_full.csv          one row per method: full-data fit
     <tag>_cv_runs.csv       one row per (split, method)
     <tag>_cv_summary.csv    mean and standard error over splits
     <tag>_maps.npz          full-fit maps: counts y; per method <key>_lo / _med / _hi (95% interval and median of the
-                            relative rate) and <key>_mean / _var (posterior marginals: of z for DFD-CP, with <key>_c its
+                            relative rate) and <key>_mean / _var (posterior marginals: of z for ReCP, with <key>_c its
                             offset; of eta = log relative rate for R-INLA), from which any other summary can be computed
     <tag>_split_maps.npz    the same for every thinning-split fit, as float32: <key>_s<split>_med / _mean / _var
                             (and <key>_s<split>_c), so that no fit has to be rerun to draw it
@@ -31,13 +31,13 @@ Outputs, in experiments/E3/output/ (rewritten after every fit, so partial runs a
 Run (from the repo root, after Rscript experiments/E3/get_data.R):
     python experiments/E3/exp3.py --grid 500x250
     python experiments/E3/exp3.py --grid 1000x500
-    python experiments/E3/exp3.py --grid 1000x500 --only DFD-CP            one method only (the other's rows are kept)
+    python experiments/E3/exp3.py --grid 1000x500 --only ReCP            one method only (the other's rows are kept)
     python experiments/E3/exp3.py --grid 1000x500 --only "R-INLA (eb)" --n_cv 0 --budget inf
                                                                             R-INLA's full fit only, without time limit
                                                                             (its maps; its split results are kept)
     python experiments/E3/exp3.py --grid 1000x500 --inla_timing             one R-INLA (eb) fit, without time limit, on
                                                                             thinning split 1 only (no full fit): its time
-                                                                            and held-out score, comparable with DFD-CP's
+                                                                            and held-out score, comparable with ReCP's
                                                                             on the same split (other results are kept)
     --pattern <species code> fits one species (e.g. hybapr, faraoc) instead of all live trees.
 """
@@ -59,9 +59,9 @@ from basis import hat_basis
 from data import Bins
 import exp2a
 from exp2a import score, attempt, q_out, keys, METRICS        # same protocol and scores as the spatstat patterns
-from inference import DFDCP
+from inference import ReCP
 
-methods = ["DFD-CP", "R-INLA (eb)"]
+methods = ["ReCP", "R-INLA (eb)"]
 census = 6                                                      # 2005-06, as in Sorbye et al. (2019)
 plot_size = (1000.0, 500.0)                                     # metres
 DATA, OUT = os.path.join(HERE, "data"), os.path.join(HERE, "output")
@@ -107,11 +107,11 @@ def load(n1, n2, pattern="all"):
 
 
 def make_fit(range0_m, sigma0):
-    """exp2a.fit, with DFD-CP's tuning started at a range of range0_m metres (rescaled by 1/1000) and at the
+    """exp2a.fit, with ReCP's tuning started at a range of range0_m metres (rescaled by 1/1000) and at the
     standard deviation(s) sigma0 (the best optimum is kept)."""
     def fit(method, bins, basis, y, seed):
-        if method == "DFD-CP":
-            f = DFDCP(basis, bins, seed=seed).fit(y, range0=range0_m / plot_size[0], sigma0=tuple(sigma0))
+        if method == "ReCP":
+            f = ReCP(basis, bins, seed=seed).fit(y, range0=range0_m / plot_size[0], sigma0=tuple(sigma0))
             return f, dict(time_compute=f.t_fit, time_total=f.t_fit, range=f.range, sigma=f.sigma, c=f.c_typical,
                            version=f.version, range0=range0_m / plot_size[0],
                            sigma0=" ".join(f"{s:g}" for s in sigma0),
@@ -127,7 +127,7 @@ def make_fit(range0_m, sigma0):
     return fit
 
 
-exp2a_fit = exp2a.fit                                           # R-INLA, and DFD-CP with the default start
+exp2a_fit = exp2a.fit                                           # R-INLA, and ReCP with the default start
 
 
 def arrays(f, method, prefix, full=True):
@@ -145,7 +145,7 @@ def _arrays(f, method, prefix, full):
     mean, var = (np.ravel(np.asarray(v)) for v in f.marginals())
     out = dict(med=med, mean=mean, var=var, **(dict(lo=lo, hi=hi) if full else {}))
     out = {f"{prefix}_{k}": (v if full else v.astype(np.float32)) for k, v in out.items()}
-    if method == "DFD-CP":
+    if method == "ReCP":
         out[f"{prefix}_c"] = np.array(f.c)
     return out
 
@@ -168,11 +168,11 @@ def main():
     ap.add_argument("--pattern", default="all", help='"all" live trees (default) or one species code, e.g. hybapr')
     ap.add_argument("--n_cv", type=int, default=10, help="thinning splits (0: full fit only)")
     ap.add_argument("--budget", type=float, default=600.0, help="seconds per fit")
-    ap.add_argument("--range0", type=float, default=50.0, help="starting range of DFD-CP's tuning, in metres")
-    ap.add_argument("--sigma0", type=float, nargs="+", default=[0.5], help="starting standard deviation(s) of DFD-CP's tuning")
+    ap.add_argument("--range0", type=float, default=50.0, help="starting range of ReCP's tuning, in metres")
+    ap.add_argument("--sigma0", type=float, nargs="+", default=[0.5], help="starting standard deviation(s) of ReCP's tuning")
     ap.add_argument("--inla_timing", action="store_true",
                     help="one R-INLA (eb) fit without time limit, on thinning split 1 only (no full fit): its time and "
-                         "held-out score; the other results of this grid (full fits, other splits, DFD-CP) are kept")
+                         "held-out score; the other results of this grid (full fits, other splits, ReCP) are kept")
     args = ap.parse_args()
     n1, n2 = (int(v) for v in args.grid.lower().split("x"))
     splits = list(range(args.n_cv))
@@ -187,7 +187,7 @@ def main():
     tag = f"exp3_{args.pattern}_{n1}x{n2}"
     todo = list(args.only or methods)
     if shutil.which("Rscript") is None:
-        print("Rscript not found: running DFD-CP only", flush=True)
+        print("Rscript not found: running ReCP only", flush=True)
         todo = [m for m in todo if not m.startswith("R-INLA")]
 
     # Results kept from earlier runs (methods not rerun; with --inla_timing, all full fits and the other splits too)

@@ -6,8 +6,6 @@
     realdata.pdf     Figure 4: held-out NLPD of ReCP relative to R-INLA on every real dataset (E2, E3, E5)
     spatstat.pdf     appendix: bei, gorillas, lansing, events and posterior medians (E2 maps)
     bci_species.pdf  appendix: the two BCI species on 1 m bins (E3 maps)
-
-In the code and output files, ReCP is called DFD-CP.
 """
 import os
 
@@ -42,7 +40,7 @@ def figure_scaling(height=1.6, budget=1000.0):
     512 x 512, all under 1000 s), exp1b_extra_runs.csv (MCMC, SVGP)."""
     out = os.path.join(ROOT, "experiments", "E1", "output")
     b = pd.read_csv(os.path.join(out, "exp1b_summary.csv"))
-    b = b[(b.truth == "lgcp") & b.method.isin(["DFD-CP", "R-INLA (eb)"])][["truth", "n_bins", "method", "time_compute",
+    b = b[(b.truth == "lgcp") & b.method.isin(["ReCP", "R-INLA (eb)"])][["truth", "n_bins", "method", "time_compute",
                                                                          "time_compute_se"]]
     parts = [b]
     for fname in ["exp1b_nolimit_runs.csv", "exp1b_extra_runs.csv"]:
@@ -59,9 +57,9 @@ def figure_scaling(height=1.6, budget=1000.0):
         g = e.groupby(["truth", "n_bins", "method"]).time_compute
         parts.append(pd.concat([g.mean(), g.sem().rename("time_compute_se")], axis=1).reset_index())
     b = pd.concat(parts)
-    styles = {"DFD-CP": (BLUE, "o", "-"), "R-INLA (eb)": (ORANGE, "s", "--"), "MCMC": (DARKRED, "D", "-."),
+    styles = {"ReCP": (BLUE, "o", "-"), "R-INLA (eb)": (ORANGE, "s", "--"), "MCMC": (DARKRED, "D", "-."),
               "SVGP": (AQUA, "^", ":")}
-    labels = {"DFD-CP": "ReCP", "R-INLA (eb)": "INLA", "MCMC": "MCMC", "SVGP": "SVGP"}
+    labels = {"ReCP": "ReCP", "R-INLA (eb)": "INLA", "MCMC": "MCMC", "SVGP": "SVGP"}
     fig, ax = plt.subplots(figsize=(3.25, height))
     for method, (col, marker, ls) in styles.items():
         d = b[b.method == method].sort_values("n_bins")
@@ -112,7 +110,7 @@ FINEST = {"bei": 200, "lansing": 128, "gorillas": 128}          # finest grid of
 
 def figure_spatstat(names=SPATSTAT_MAIN, fname="spatstat.pdf", log=False):
     """Figure 3 (and its appendix version): for each point pattern, the events, and the posterior median of the relative
-    intensity Lambda_k / e_k from DFD-CP and R-INLA (plug-in), fitted on all the counts, on a colour scale shared within
+    intensity Lambda_k / e_k from ReCP and R-INLA (plug-in), fitted on all the counts, on a colour scale shared within
     each row: linear from 0 to the 99th percentile of both maps (default), or logarithmic (log=True)."""
     from matplotlib.colors import LinearSegmentedColormap, LogNorm, Normalize
     cmap = LinearSegmentedColormap.from_list("seq", MAP_COLOURS)
@@ -131,14 +129,14 @@ def figure_spatstat(names=SPATSTAT_MAIN, fname="spatstat.pdf", log=False):
         x0, x1, y0, y1 = m["extent"]
         outside = (m["frac"] == 0).reshape(n1, n2)
         img = lambda v: np.ma.masked_where(outside, np.asarray(v).reshape(n1, n2)).T
-        lo, hi = np.quantile(np.r_[m["dfd_med"], m["inla_eb_med"]][np.r_[~outside.ravel(), ~outside.ravel()]], [0.01, 0.99])
+        lo, hi = np.quantile(np.r_[m["recp_med"], m["inla_eb_med"]][np.r_[~outside.ravel(), ~outside.ravel()]], [0.01, 0.99])
         norm = LogNorm(max(lo, 1e-2), hi) if log else Normalize(0.0, hi)
         pts = pd.read_csv(os.path.join(E2, "data", f"{name}_points.csv"))[["x", "y"]].to_numpy()
         w = pd.read_csv(os.path.join(E2, "data", f"{name}_window.csv"))
         rings = [g[["x", "y"]].to_numpy() for _, g in w.groupby("ring")]
         ref = np.concatenate(rings)
         origin, scale = ref.min(axis=0), (ref.max(axis=0) - ref.min(axis=0)).max()
-        for j, (title, v) in enumerate([("events", None), ("ReCP", m["dfd_med"]), ("INLA", m["inla_eb_med"])]):
+        for j, (title, v) in enumerate([("events", None), ("ReCP", m["recp_med"]), ("INLA", m["inla_eb_med"])]):
             ax = fig.add_subplot(gs[i, j])
             if v is None:
                 for r in rings:
@@ -173,7 +171,7 @@ BCI_SPECIES = [("hybapr", "Pombalia prunifolia"), ("faraoc", "Faramea occidental
 
 def figure_bci_species(grid="1000x500", species=BCI_SPECIES):
     """Figure 4: Barro Colorado Island, two species of census 6 on the given grid (one row each): the trees, and the
-    posterior median of the relative intensity from DFD-CP and R-INLA (plug-in), fitted on all the counts, with
+    posterior median of the relative intensity from ReCP and R-INLA (plug-in), fitted on all the counts, with
     their compute times; one linear colour scale for the four maps, from 0 to their 99th percentile."""
     from matplotlib.colors import LinearSegmentedColormap, Normalize
     cmap = LinearSegmentedColormap.from_list("forest", FOREST_COLOURS)
@@ -188,14 +186,14 @@ def figure_bci_species(grid="1000x500", species=BCI_SPECIES):
     trees = trees[(trees["status"] == "A") & trees["gx"].notna() & trees["gy"].notna()]
     n1, n2 = int(maps[0]["n1"]), int(maps[0]["n2"])
     x0, x1, y0, y1 = maps[0]["extent"]
-    hi = np.quantile(np.concatenate([m[k] for m in maps for k in ("dfd_med", "inla_eb_med") if k in m]), 0.99)
+    hi = np.quantile(np.concatenate([m[k] for m in maps for k in ("recp_med", "inla_eb_med") if k in m]), 0.99)
     norm = Normalize(0.0, hi)
     fig = plt.figure(figsize=(6.8, 2.5))
     gs = fig.add_gridspec(len(species), 4, width_ratios=[1, 1, 1, 0.04], wspace=0.06, hspace=0.32)
     for i, ((code, name), m, t) in enumerate(zip(species, maps, times)):
         pts = trees.loc[trees["sp"] == code, ["gx", "gy"]].to_numpy() / 1000.0     # metres -> rescaled coordinates
         panels = [(f"{thousands(len(pts))} trees", None, None),
-                  ("ReCP", m["dfd_med"] if "dfd_med" in m else None, "DFD-CP"),
+                  ("ReCP", m["recp_med"] if "recp_med" in m else None, "ReCP"),
                   ("INLA", m["inla_eb_med"] if "inla_eb_med" in m else None, "R-INLA (eb)")]
         for j, (title, v, method) in enumerate(panels):
             ax = fig.add_subplot(gs[i, j])
@@ -290,7 +288,7 @@ def figure_priors(xmax=8.0):
 def figure_teaser_bci(species=("hybapr", "Pombalia prunifolia"), zoom=(100, 300, 330, 430), figw=3.25):
     """Figure 1 (one column): one species of Barro Colorado Island on 1000 x 500 bins of 1 m.  Top: the trees of the
     species on the whole plot, with the zoom window outlined and a 100 m scale bar; bottom: the posterior median of the
-    relative intensity from DFD-CP (left) and R-INLA (plug-in, right) inside the window zoom = (x0, x1, y0, y1) in
+    relative intensity from ReCP (left) and R-INLA (plug-in, right) inside the window zoom = (x0, x1, y0, y1) in
     metres, fitted on all the trees, with their compute times; lines join the window to the two zooms.  One linear
     colour scale (bar at the bottom), from 0 to the 99th percentile of both maps inside the window."""
     from matplotlib.colors import LinearSegmentedColormap, Normalize
@@ -310,7 +308,7 @@ def figure_teaser_bci(species=("hybapr", "Pombalia prunifolia"), zoom=(100, 300,
     x0, x1, y0, y1 = m["extent"]
     z = np.array(zoom, float) / 1000.0
     window = lambda v: np.asarray(v).reshape(n1, n2)[zoom[0]:zoom[1], zoom[2]:zoom[3]]   # 1 m bins: index = metres
-    hi = np.quantile(np.concatenate([window(m["dfd_med"]).ravel(), window(m["inla_eb_med"]).ravel()]), 0.99)
+    hi = np.quantile(np.concatenate([window(m["recp_med"]).ravel(), window(m["inla_eb_med"]).ravel()]), 0.99)
     norm_ = Normalize(0.0, hi)
     cmap = LinearSegmentedColormap.from_list("forest", FOREST_COLOURS)
     minutes = lambda s: rf"{s / 60:.0f}\,min" if s >= 600 else rf"{s / 60:.1f}\,min"
@@ -337,7 +335,7 @@ def figure_teaser_bci(species=("hybapr", "Pombalia prunifolia"), zoom=(100, 300,
     ax_t.plot([x1 - 0.13, x1 - 0.03], [y1 - 0.035] * 2, color="#222", lw=1.0, solid_capstyle="butt", zorder=4)
     ax_t.text(x1 - 0.08, y1 - 0.05, r"100\,m", ha="center", va="top", fontsize=LS - 1, color="#222", zorder=4,
               bbox=dict(fc="white", ec="none", pad=0.5, alpha=0.85))
-    for ax, label, method, key in [(ax_d, "ReCP", "DFD-CP", "dfd_med"), (ax_i, "INLA", "R-INLA (eb)", "inla_eb_med")]:
+    for ax, label, method, key in [(ax_d, "ReCP", "ReCP", "recp_med"), (ax_i, "INLA", "R-INLA (eb)", "inla_eb_med")]:
         im = ax.imshow(np.asarray(m[key]).reshape(n1, n2).T, origin="lower", extent=(x0, x1, y0, y1), cmap=cmap,
                        norm=norm_, interpolation="nearest", rasterized=True)
         ax.set_xlim(z[0], z[1])
@@ -376,7 +374,7 @@ REALDATA = [  # (label, family colour, marker, cv-runs file relative to experime
 
 
 def realdata_gaps():
-    """Per dataset and grid: average events per bin, and the held-out NLPD of DFD-CP minus that of R-INLA (plug-in), as
+    """Per dataset and grid: average events per bin, and the held-out NLPD of ReCP minus that of R-INLA (plug-in), as
     a percentage of R-INLA's, paired by thinning split: mean and standard error over the splits."""
     rows = []
     for label, colour, marker, rel in REALDATA:
@@ -385,16 +383,16 @@ def realdata_gaps():
         K = "K_inside" if "K_inside" in d else "K"
         for n1, g in d.groupby("n1"):
             nl = g.pivot(index="split", columns="method", values="nlpd")
-            gap = 100 * (nl["DFD-CP"] - nl["R-INLA (eb)"]) / nl["R-INLA (eb)"]
+            gap = 100 * (nl["ReCP"] - nl["R-INLA (eb)"]) / nl["R-INLA (eb)"]
             rows.append(dict(label=label, colour=colour, marker=marker, n1=n1, ev=g["events"].iloc[0] / g[K].iloc[0],
                              gap=gap.mean(), se=gap.std(ddof=1) / np.sqrt(gap.count()), n=gap.count()))
     return pd.DataFrame(rows)
 
 
 def figure_realdata():
-    """Section 4.4: held-out NLPD of DFD-CP relative to R-INLA (plug-in) on every real dataset and grid, against the
+    """Section 4.4: held-out NLPD of ReCP relative to R-INLA (plug-in) on every real dataset and grid, against the
     average number of events per bin: mean over the 10 thinning splits with 95% intervals (paired by split).  Below
-    zero, DFD-CP predicts better.  Grids of one dataset are joined by a line."""
+    zero, ReCP predicts better.  Grids of one dataset are joined by a line."""
     t = realdata_gaps()
     fig, ax = plt.subplots(figsize=(3.25, 2.45))
     ax.axhline(0, color="#888", lw=0.8, ls="--", zorder=1)

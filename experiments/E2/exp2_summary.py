@@ -5,10 +5,10 @@ Reads the thinning cross-validation runs of exp2a.py (bei), exp2b.py (lansing) a
 on each split, the held-out counts are scored under y_eval_k ~ Pois(s e_k), with e_k the flat-intensity expected count
 of the fitted counts and s = (1 - q_out) / q_out, i.e. the homogeneous Poisson process (no field).
 For each dataset and resolution it reports, averaged over the 10 splits (standard errors over splits):
-    NLPD per bin inside the window, for the flat baseline, DFD-CP and R-INLA (plug-in, "eb");
-    gain = (NLPD_flat - NLPD_DFD-CP) / (NLPD_flat - NLPD_R-INLA): the fraction of R-INLA's improvement over a flat
-           intensity that DFD-CP attains;
-    compute time per fit, for DFD-CP and R-INLA (eb), and the largest NLPD difference between R-INLA "eb" and "auto".
+    NLPD per bin inside the window, for the flat baseline, ReCP and R-INLA (plug-in, "eb");
+    gain = (NLPD_flat - NLPD_ReCP) / (NLPD_flat - NLPD_R-INLA): the fraction of R-INLA's improvement over a flat
+           intensity that ReCP attains;
+    compute time per fit, for ReCP and R-INLA (eb), and the largest NLPD difference between R-INLA "eb" and "auto".
 
 Output: experiments/E2/output/exp2_table.csv  (and the table printed).
 Run from the repository root, after exp2a.py, exp2b.py and exp2c.py:   python experiments/E2/exp2_summary.py
@@ -51,17 +51,17 @@ for tag, name in DATASETS:
         tm = d.pivot(index="split", columns="method", values="time_compute")
         flat = flat_nlpd(name, n1)
         se = lambda v: np.std(v, ddof=1) / np.sqrt(len(v))
-        gain = (flat - nl["DFD-CP"].to_numpy()) / (flat - nl["R-INLA (eb)"].to_numpy())
+        gain = (flat - nl["ReCP"].to_numpy()) / (flat - nl["R-INLA (eb)"].to_numpy())
         rows.append(dict(
             dataset=name, n1=n1, n2=int(d["n2"].iloc[0]), K=int(d["K_inside"].iloc[0]), events=int(d["events"].iloc[0]),
             nlpd_flat=flat.mean(), nlpd_flat_se=se(flat),
-            nlpd_dfd=nl["DFD-CP"].mean(), nlpd_dfd_se=se(nl["DFD-CP"]),
+            nlpd_recp=nl["ReCP"].mean(), nlpd_recp_se=se(nl["ReCP"]),
             nlpd_inla=nl["R-INLA (eb)"].mean(), nlpd_inla_se=se(nl["R-INLA (eb)"]),
-            gain=(flat.mean() - nl["DFD-CP"].mean()) / (flat.mean() - nl["R-INLA (eb)"].mean()),
+            gain=(flat.mean() - nl["ReCP"].mean()) / (flat.mean() - nl["R-INLA (eb)"].mean()),
             gain_min=gain.min(), gain_max=gain.max(),
-            inla_better_splits=int((nl["R-INLA (eb)"] < nl["DFD-CP"]).sum()),
-            time_dfd=tm["DFD-CP"].mean(), time_inla=tm["R-INLA (eb)"].mean(), time_inla_auto=tm["R-INLA (auto)"].mean(),
-            speedup=tm["R-INLA (eb)"].mean() / tm["DFD-CP"].mean(),
+            inla_better_splits=int((nl["R-INLA (eb)"] < nl["ReCP"]).sum()),
+            time_recp=tm["ReCP"].mean(), time_inla=tm["R-INLA (eb)"].mean(), time_inla_auto=tm["R-INLA (auto)"].mean(),
+            speedup=tm["R-INLA (eb)"].mean() / tm["ReCP"].mean(),
             max_diff_eb_auto=(nl["R-INLA (eb)"] - nl["R-INLA (auto)"]).abs().max(),
         ))
 

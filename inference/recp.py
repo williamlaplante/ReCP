@@ -1,4 +1,4 @@
-"""ReCP (called DFD-CP in the code): Cox process with a Gaussian field on the reciprocal (offset inverse) link of the
+"""ReCP: Cox process with a Gaussian field on the reciprocal (offset inverse) link of the
 relative intensity, fitted by the generalised Bayes posterior of the discrete Fisher divergence (DFD) loss.
 Default, as in the paper: plug-in offset (offset="plugin"), i.e. a first fit with a global offset c gives the per-bin
 offsets c_k = max(r1_k, c/100), r1_k its relative intensity in bin k, and the final fit uses them.
@@ -12,7 +12,7 @@ Model:      y_k ~ Pois(Lambda_k),  Lambda_k = e_k r_k,  r_k = lambda_k / lambda_
                                 so that the prior median of r_k is about 1 (lambda_bar), as with the global offset;
             Q = Q_t(rho) ⊗ alpha Q0(kappa),  range = sqrt(8) / kappa,  sigma^2 = 1 / (4 pi kappa^2 alpha).
             c >= 0 is an offset in the link: c u = expit(log c - log r), log-like for r near c, inverse for r >> c.
-            Plug-in offset (v3.8 default): c_k from a first DFD-CP fit with the global offset (see v3.8 above).
+            Plug-in offset (v3.8 default): c_k from a first ReCP fit with the global offset (see v3.8 above).
             Global offset (v3.6; offset="global"):
             Default c = typical relative intensity (typical_rate): the geometric mean, over blocks of bins with
             expected count >= 10, of the block relative intensity (Y_b + 1/2) / E_b.  The link is a logistic function
@@ -25,7 +25,7 @@ Loss:       DFD of the superposed count y_k + w_k,  w_k ~ Pois(c_k e_k) independ
             i.e. on z_k = g_k u_k:  tau_k / g_k^2  and  nu_k / g_k.
 Learning rate: eta_k = H / J of this averaged loss at Lambda = e_k (global offset) or Lambda = c_k e_k (plug-in offset),
             data-free given c_k (posterior variance = sandwich variance),
-            H = 2 (L' + L'^2) / e^2,  J = Var_y of the gradient,  L' = Lambda + c e   (learning_rate_dfdcp; c = 0: learning_rate_dfdb).
+            H = 2 (L' + L'^2) / e^2,  J = Var_y of the gradient,  L' = Lambda + c e   (learning_rate_recp; c = 0: learning_rate_dfdb).
 Posterior:  P = Q + A^T diag(tau) A,   P m = b = Q mu + A^T nu,   mu = mu0 1   (ONE solve);
             theta | y ~ N(m, P^{-1}) truncated to 0 < z <= 1/c.
 Tuning:     binomial thinning  y_tr ~ Bin(y, q),  y_te = y - y_tr  (independent Poisson given lambda).
@@ -57,7 +57,7 @@ Covariates: z = A theta + Xs beta,  beta ~ N(0, coef_sd^2 I),  Xs = X standardis
 Numerics:   everything sparse; every solve is one sparse Cholesky (CHOLMOD via scikit-sparse); for T = 1, Q and P are
             assembled on one fixed sparsity pattern (that of C + G + H + A^T A).  Requires scikit-sparse (selinv and
             numba only for variances="exact").  Without scikit-sparse, importing this module raises an error, unless
-            DFDCP_ALLOW_SUPERLU=1 is set: then SciPy's SuperLU is used, with a warning (slower; do not report those times).
+            ReCP_ALLOW_SUPERLU=1 is set: then SciPy's SuperLU is used, with a warning (slower; do not report those times).
 """
 import os
 import time
@@ -82,10 +82,10 @@ except ImportError:
         cholmod = None
 
 if cholmod is None:
-    if os.environ.get("DFDCP_ALLOW_SUPERLU") != "1":
-        raise ImportError("DFD-CP: CHOLMOD (scikit-sparse) not found. Activate the conda env DSM (conda activate DSM). "
-                          "To run with SciPy's SuperLU anyway (4-6x slower; times not comparable), set DFDCP_ALLOW_SUPERLU=1.")
-    warnings.warn("DFD-CP: CHOLMOD not found, using SciPy's SuperLU (4-6x slower): do not report these compute times.",
+    if os.environ.get("ReCP_ALLOW_SUPERLU") != "1":
+        raise ImportError("ReCP: CHOLMOD (scikit-sparse) not found. Activate the conda env DSM (conda activate DSM). "
+                          "To run with SciPy's SuperLU anyway (4-6x slower; times not comparable), set ReCP_ALLOW_SUPERLU=1.")
+    warnings.warn("ReCP: CHOLMOD not found, using SciPy's SuperLU (4-6x slower): do not report these compute times.",
                   stacklevel=2)
 
 try:
@@ -102,7 +102,7 @@ try:
     from threadpoolctl import threadpool_limits                 # BLAS / OpenMP threads used by CHOLMOD and NumPy
 except ImportError:
     threadpool_limits = None
-    warnings.warn("DFD-CP: threadpoolctl not found, the number of threads is not limited.", stacklevel=2)
+    warnings.warn("ReCP: threadpoolctl not found, the number of threads is not limited.", stacklevel=2)
 
 Z_MIN = 1e-3           # floor on z in the tuning score (z <= 0 can occur before truncation)
 R_MIN = 1e-6           # floor on the relative rate in the outputs (r = 0 at the bound z = 1/c)
@@ -269,7 +269,7 @@ def learning_rate_dfdb(Lam):
     return Lam**2 * (Lam + 1) / (2 * (Lam**2 + 4 * Lam + 1))
 
 
-def learning_rate_dfdcp(Lam, c, e):
+def learning_rate_recp(Lam, c, e):
     """Learning rate H / J for the DFD loss averaged over w ~ Pois(c e), y ~ Pois(Lam), at the truth z = e / (Lam + c e).
     Unweighted gradient / 2 = a (y^2 + 2 c e y) + d y + const,  a = z / e^2,  d = (2 c z - 1) / e.
     c = 0 gives learning_rate_dfdb(Lam)."""
@@ -309,7 +309,7 @@ def ar1(T, rho):
     return M / s, (sp.diags(dd) - off) / s + M * (2 * rho / s**2), B
 
 
-class DFDCP:
+class ReCP:
     version = "v3.8.2"
     default_offset = "plugin"          # offset used when offset=None and c="typical" (subclasses may set "global")
 
@@ -448,7 +448,7 @@ class DFDCP:
 
     # ---------------------------------------------------------------- the solve
     def sites(self, y, e):
-        """Averaged superposed DFD sites (tau, nu) on z = g u and the learning rates eta = learning_rate_dfdcp(Lambda, c_k, e)
+        """Averaged superposed DFD sites (tau, nu) on z = g u and the learning rates eta = learning_rate_recp(Lambda, c_k, e)
         at Lambda = e (global offset) or Lambda = c_k e (plug-in offset).  Bins with e = 0 (outside the window) carry no
         data: tau = nu = 0."""
         obs = e > 0
@@ -456,7 +456,7 @@ class DFDCP:
         g = self.g if np.ndim(self.g) == 0 else self.g[obs]
         tau, nu, lr = np.zeros_like(e), np.zeros_like(e), np.zeros_like(e)
         y, e = y[obs], e[obs]
-        lr[obs] = learning_rate_dfdcp(e if np.ndim(self.g) == 0 else c * e, c, e)    # at e (global) or c_k e_k (plug-in)
+        lr[obs] = learning_rate_recp(e if np.ndim(self.g) == 0 else c * e, c, e)    # at e (global) or c_k e_k (plug-in)
         tau[obs] = 2 * lr[obs] * ((y + c * e) ** 2 + c * e) / e**2 / g**2
         nu[obs] = 2 * lr[obs] * (y + c * e + 1) / e / g
         return tau, nu, lr
@@ -684,7 +684,7 @@ class DFDCP:
         # Link offset and prior mean
         self.offset = self.offset_arg
         if self.offset == "plugin" and (self.T > 1 or self.n_splits > 1):
-            warnings.warn("DFD-CP: the plug-in offset is implemented for T = 1 and n_splits = 1; using the global offset")
+            warnings.warn("ReCP: the plug-in offset is implemented for T = 1 and n_splits = 1; using the global offset")
             self.offset = "global"
         if self.offset == "plugin":                                            # stage 1: global offset, point estimate
             t1 = time.time()
@@ -718,7 +718,7 @@ class DFDCP:
             names = ["range", "sigma", "rho"][:len(self.psi)]
             self.at_bound = " ".join(n for n, v, (lo, hi) in zip(names, self.psi, bounds) if min(v - lo, hi - v) < 1e-3)
             if self.at_bound:
-                warnings.warn(f"DFD-CP: tuned {self.at_bound} at the bound of the optimiser (psi = {np.round(self.psi, 3)})")
+                warnings.warn(f"ReCP: tuned {self.at_bound} at the bound of the optimiser (psi = {np.round(self.psi, 3)})")
         else:
             self.psi = np.asarray(psi, dtype=float)
             self.at_bound = ""
@@ -741,9 +741,9 @@ class DFDCP:
 
     # ---------------------------------------------------------------- plug-in offset (v3.8)
     def _stage1(self, y, range0=None, sigma0=(0.5,), rho0=0.5, psi=None):
-        """Stage 1: DFD-CP with the global offset on counts y, tuned with the cheap plug-in score (or at psi), posterior
+        """Stage 1: ReCP with the global offset on counts y, tuned with the cheap plug-in score (or at psi), posterior
         mean only (no spread)."""
-        f = DFDCP(self.basis, self.bins, n_samples=1, score="plug-in", c="typical", offset="global", **self._init_kw)
+        f = ReCP(self.basis, self.bins, n_samples=1, score="plug-in", c="typical", offset="global", **self._init_kw)
         f._point_only = True
         return f._fit(np.asarray(y, dtype=float), range0, sigma0, rho0, psi)
 

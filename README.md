@@ -1,12 +1,12 @@
 # Scalable Inference for Cox Processes via Generalised Bayes
 
-Code for the reciprocal Cox process (ReCP). In the code and output files, ReCP is called **DFD-CP**.
+Code for the reciprocal Cox process (ReCP).
 
 ## Structure
 
 ```
 inference/       methods
-  dfd.py           ReCP (DFDCP): conjugate generalised Bayes posterior, hyperparameter tuning, marginals
+  recp.py           ReCP: conjugate generalised Bayes posterior, hyperparameter tuning, marginals
   rinla/           R-INLA baseline (LGCP), run through Rscript
   mcmc.py          exact LGCP posterior by HMC
   mcmc_recp.py     exact ReCP posterior (Poisson likelihood) by HMC

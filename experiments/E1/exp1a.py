@@ -1,6 +1,6 @@
-"""Experiment 1a: accuracy of DFD-CP and R-INLA on simulated data, at a fixed grid and increasing intensity.
+"""Experiment 1a: accuracy of ReCP and R-INLA on simulated data, at a fixed grid and increasing intensity.
 
-True models:  "inverse"  Gaussian field on lambda_bar / lambda (the DFD-CP v1 model),
+True models:  "inverse"  Gaussian field on lambda_bar / lambda (the ReCP v1 model),
               "lgcp"     Gaussian field on log lambda (the R-INLA model).
 Grid 64 x 64 bins ((n+1)^2 basis nodes), 0.35 / 3.5 / 35 expected events per bin, 20 seeds (350 in earlier runs).
 Each fit is scored against the truth: RMSE of the log rate, NLPD of fresh counts, 95% coverage of the true rate
@@ -13,7 +13,7 @@ Outputs, in experiments/E1/output/ (rewritten after every fit, so partial runs a
 Look at them with view_run.ipynb.
 
 Run:  python experiments/E1/exp1a.py
-      python experiments/E1/exp1a.py --only DFD-CP    reruns DFD-CP only, keeping the other methods' results.
+      python experiments/E1/exp1a.py --only ReCP    reruns ReCP only, keeping the other methods' results.
       python experiments/E1/exp1a.py --epb 0.35       runs the 0.35 level only, keeping the other levels' results.
 """
 import os
@@ -30,7 +30,7 @@ import pandas as pd
 from basis import hat_basis, kappa_from_range, alpha_from_sigma
 from data import Bins, exposure
 from models import inverse_cox_model, lgcp_model
-from inference import DFDCP, RINLA
+from inference import ReCP, RINLA
 
 
 # ---------------------------------------------------------------- settings
@@ -47,8 +47,8 @@ truths = {                                      # true model: (simulator, margin
 }
 range_true = 0.3
 
-n_splits = 1                                    # DFD-CP thinning splits
-methods = ["DFD-CP", "R-INLA (eb)", "R-INLA (auto)"]
+n_splits = 1                                    # ReCP thinning splits
+methods = ["ReCP", "R-INLA (eb)", "R-INLA (auto)"]
 
 OUT = os.path.join(HERE, "output")
 METRICS = ["time_compute", "time_total", "RMSE", "RMSE_r", "MAE", "MAE_r", "MedAE_r", "NLPD", "coverage",
@@ -86,7 +86,7 @@ def kept(name, todo):
 def available(methods):
     """Drop the R-INLA methods if R is not installed."""
     if shutil.which("Rscript") is None:
-        print("Rscript not found: running DFD-CP only", flush=True)
+        print("Rscript not found: running ReCP only", flush=True)
         return [m for m in methods if not m.startswith("R-INLA")]
     return list(methods)
 
@@ -103,10 +103,10 @@ def simulate(truth, bins, seed, events_per_bin):
 
 def fit(method, bins, basis, y, seed):
     """Fit one method; return it and its timings / hyperparameters.
-    time_compute: DFD-CP whole fit;  R-INLA 'Running' (computation, excluding setup).
-    time_total:   DFD-CP whole fit;  R-INLA including R start-up and file I/O."""
-    if method.startswith("DFD-CP"):
-        f = DFDCP(basis, bins, n_splits=n_splits, seed=seed).fit(y)
+    time_compute: ReCP whole fit;  R-INLA 'Running' (computation, excluding setup).
+    time_total:   ReCP whole fit;  R-INLA including R start-up and file I/O."""
+    if method.startswith("ReCP"):
+        f = ReCP(basis, bins, n_splits=n_splits, seed=seed).fit(y)
         return f, dict(time_compute=f.t_fit, time_total=f.t_fit, range=f.range, sigma=f.sigma, c=f.c_typical, at_bound=f.at_bound)
     f = RINLA(bins, n_nodes=basis.shape[0], int_strategy="eb" if "eb" in method else "auto", timeout=budget).fit(y)
     return f, dict(time_compute=f.t_run, time_total=f.t_total,

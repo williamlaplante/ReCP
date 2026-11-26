@@ -1,8 +1,8 @@
 """R-INLA baseline (LGCP, SPDE Matérn, PC priors), run through Rscript.
 
-Same bins and exposures as DFDCP; the SPDE mesh is the regular lattice of the hat basis nodes,
+Same bins and exposures as ReCP; the SPDE mesh is the regular lattice of the hat basis nodes,
 and each bin is projected at its centroid.  Bins outside the window (exposure 0) are passed as missing counts.
-Outputs the same summaries as DFDCP: rate_interval(level), predictive_logpmf / predictive_pit / predictive_interval.
+Outputs the same summaries as ReCP: rate_interval(level), predictive_logpmf / predictive_pit / predictive_interval.
 Requires R with INLA:  install.packages("INLA", repos=c(getOption("repos"), INLA="https://inla.r-inla-download.org/R/stable"), dep=TRUE)
 """
 import os
@@ -33,7 +33,7 @@ class RINLA:
         num_threads: INLA threads, e.g. "1:1" for a single-core comparison.
         timeout: seconds; the R process and its inla child are killed after this (raises subprocess.TimeoutExpired).
         X: covariates, (K, n_cov) array, one row per bin (None: none, the model fitted before 1 Nov 2026).  They are
-        standardised over the bins inside the window, as in DFD-CP, and enter the linear predictor log-linearly:
+        standardised over the bins inside the window, as in ReCP, and enter the linear predictor log-linearly:
         coefficient j is the effect on the log intensity of one standard deviation of covariate j."""
         self.bins = bins
         self.n_nodes = (n_nodes, n_nodes) if np.isscalar(n_nodes) else tuple(n_nodes)

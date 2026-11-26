@@ -3,7 +3,7 @@
 Model (the one R-INLA fits, Section 2.2 of the paper):
     y_k ~ Pois(e_k exp(eta_k)),   eta = mu 1 + A theta,   theta ~ N(0, Q^{-1}),   mu flat (R-INLA's default intercept),
     Q = alpha Q0(kappa)  (basis.py: SPDE, nu = 1),  kappa = sqrt(8) / range,  alpha from the marginal sd sigma,
-    e_k = lambda_bar |S_k| (data.exposure) and A the bin averages of the basis (data.build_A), as in DFDCP.
+    e_k = lambda_bar |S_k| (data.exposure) and A the bin averages of the basis (data.build_A), as in ReCP.
 eta_k is the log relative intensity of bin k.  The hyperparameters (range, sigma) are fixed, e.g. at R-INLA (eb)'s
 estimates for the same data, as in the MCMC of Taylor & Diggle (2014): the chains then sample the exact posterior of
 (theta, mu) given them, a reference for the Laplace approximation of R-INLA (eb).
@@ -14,12 +14,12 @@ period 2 pi, so each trajectory uses an integration time T ~ U(pi/4, 3 pi/4) (pi
 Gaussian), with L = round(T / step) leapfrog steps.
     momentum p ~ N(0, M), drawn without a Cholesky factor as p = (R eps1, 0) + B^T (sqrt(w) eps2), where Q = R R^T,
         R = sqrt(alpha) (kappa^2 C + G) C^{-1/2}, B = [A, 1] (observed bins) and w = e exp(eta) at the mode;
-    M^{-1} p by one sparse Cholesky solve (inference.dfd.factor: CHOLMOD);
+    M^{-1} p by one sparse Cholesky solve (inference.recp.factor: CHOLMOD);
     step size adapted during warm-up by dual averaging to a target acceptance of 0.8 (Hoffman & Gelman 2014, Alg. 5);
     chains start from an over-dispersed Laplace draw x_hat + 2 M^{-1/2} z.
 Diagnostics on eta (every bin): split R-hat (maximum over bins) and effective sample size (minimum over bins),
 as in Gelman et al. (2013, BDA3, Sec. 11.4-11.5).
-Outputs as DFDCP / RINLA: rate_interval(level), marginals(), predictive_logpmf / predictive_interval.
+Outputs as ReCP / RINLA: rate_interval(level), marginals(), predictive_logpmf / predictive_interval.
 """
 import time
 
@@ -29,7 +29,7 @@ import scipy.sparse as sp
 from basis import alpha_from_sigma, kappa_from_range
 from data import build_A, exposure
 from inference import predictive
-from inference.dfd import factor
+from inference.recp import factor
 
 
 class LGCPMCMC:
@@ -37,7 +37,7 @@ class LGCPMCMC:
 
     def __init__(self, basis, bins, range_, sigma, n_chains=4, n_warmup=300, n_samples=500, target_accept=0.8,
                  seed=0, m_quad=2, timeout=None, max_leapfrog=200):
-        """range_, sigma: fixed Matérn range and marginal sd of the field (same parametrisation as DFDCP and R-INLA).
+        """range_, sigma: fixed Matérn range and marginal sd of the field (same parametrisation as ReCP and R-INLA).
         n_samples: kept draws per chain, after n_warmup adaptation iterations.  timeout: seconds (TimeoutError)."""
         self.basis, self.bins = basis, bins
         self.range, self.sigma = float(range_), float(sigma)

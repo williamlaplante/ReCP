@@ -1,12 +1,12 @@
 """Experiment 4 (covariates), shared helpers: covariates per bin, fits with covariates, and the held-out protocol.
 
 Covariates enter each method's own linear predictor:
-    DFD-CP   z_k = (A theta)_k + x_k^T beta   (scale of z = 1 / (r + c); inference/dfd.py, X=...)
+    ReCP   z_k = (A theta)_k + x_k^T beta   (scale of z = 1 / (r + c); inference/recp.py, X=...)
     R-INLA   log r_k = b0 + x_k^T beta + s(x_k)   (inference/rinla, X=...)
 Both standardise each covariate over the bins inside the window, so beta is per standard deviation.  The two betas
 have different meanings; they are compared through the average partial effect on the log intensity,
     APE_j = (1/K) sum_k d log Lambda_k / d x_kj   (bins inside the window, per sd),
-which is beta_j for R-INLA and beta_j * mean_k(-(r_k + c)^2 / r_k) for DFD-CP (r_k: posterior median relative rate;
+which is beta_j for R-INLA and beta_j * mean_k(-(r_k + c)^2 / r_k) for ReCP (r_k: posterior median relative rate;
 the average over bins is treated as fixed, so the interval is that of beta_j, rescaled).  See exp4a.py.
 
 Protocol (as experiments/E2/exp2a.py and E3/exp3.py, whose scores, splits and seeds are reused, so that the NLPDs
@@ -27,7 +27,7 @@ import pandas as pd
 from scipy.interpolate import RegularGridInterpolator
 
 from data import quadrature
-from inference import DFDCP, RINLA
+from inference import ReCP, RINLA
 from exp2a import score, q_out, keys
 from exp3 import arrays, Heartbeat
 
@@ -67,12 +67,12 @@ def slope(df, value="elev"):
 
 
 # ---------------------------------------------------------------- fits
-def fit(method, bins, basis, y, seed, X, names, budget, dfd_kw):
+def fit(method, bins, basis, y, seed, X, names, budget, recp_kw):
     """Fit one method with covariates X; returns the fit and a row with times, hyperparameters and, per covariate,
-    the coefficient (mean, 95% interval; DFD-CP: scale of z, R-INLA: log scale) and the APE (median, 95% interval)."""
+    the coefficient (mean, 95% interval; ReCP: scale of z, R-INLA: log scale) and the APE (median, 95% interval)."""
     obs = np.asarray(bins.area) > 0
-    if method == "DFD-CP":
-        f = DFDCP(basis, bins, seed=seed, X=X, offset="global").fit(y, **dfd_kw)   # covariates: global offset (v3.8 decision, 8 Nov)
+    if method == "ReCP":
+        f = ReCP(basis, bins, seed=seed, X=X, offset="global").fit(y, **recp_kw)   # covariates: global offset (v3.8 decision, 8 Nov)
         lo, mid, hi = f.coef_interval(0.95)
         r = np.asarray(f.rate_interval(0.95)[1])
         g = np.mean(f.dlogr_dlatent(r)[obs])                                       # mean d log r / d z (< 0)
@@ -120,7 +120,7 @@ def save(tag, full, cv):
         s.to_csv(os.path.join(OUT, f"{tag}_cv_summary.csv"), index=False)
 
 
-def run(tag, dataset, y, bins, basis, X, names, methods, splits, budget, dfd_kw, keep=None):
+def run(tag, dataset, y, bins, basis, X, names, methods, splits, budget, recp_kw, keep=None):
     """Full fit and thinning splits for each method; writes <tag>_full.csv, _cv_runs.csv, _cv_summary.csv,
     _maps.npz and _split_maps.npz in experiments/E4/output/.  keep: methods whose earlier rows are kept (not rerun)."""
     os.makedirs(OUT, exist_ok=True)
@@ -143,7 +143,7 @@ def run(tag, dataset, y, bins, basis, X, names, methods, splits, budget, dfd_kw,
     for method in methods:
         log(f"  full fit: {method}")
         with Heartbeat(method):
-            f, row = attempt({**info, "method": method}, method, bins, basis, y, 0, X, names, budget, dfd_kw)
+            f, row = attempt({**info, "method": method}, method, bins, basis, y, 0, X, names, budget, recp_kw)
         full.append(row)
         if f is not None:
             maps.update(arrays(f, method, keys[method]))
@@ -168,7 +168,7 @@ def run(tag, dataset, y, bins, basis, X, names, methods, splits, budget, dfd_kw,
                 cv.append({**row, "status": "skipped"})
                 continue
             with Heartbeat(method):
-                f, row = attempt(row, method, bins, basis, y_fit, split, X, names, budget, dfd_kw)
+                f, row = attempt(row, method, bins, basis, y_fit, split, X, names, budget, recp_kw)
             if f is not None:
                 row.update(score(f, y_eval, scale, obs, split))
                 split_maps.update(arrays(f, method, f"{keys[method]}_s{split}", full=False))

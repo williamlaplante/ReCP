@@ -1,4 +1,4 @@
-# R-INLA LGCP fit called from dfdcp/inference/rinla.py
+# R-INLA LGCP fit called from recp/inference/rinla.py
 #   Rscript rinla_fit.R <dir> <int_strategy> <num_threads>
 # reads  <dir>/data.csv (x, y, count, E; count NA outside the window; optional covariate columns cov1, cov2, ...)
 #        and <dir>/mesh.csv (x0, x1, y0, y1, n1, n2)

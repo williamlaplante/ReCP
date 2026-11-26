@@ -1,15 +1,15 @@
 """Experiment 4a (formerly experiments/E1/exp1e.py): covariates on simulated data.
-DFD-CP (covariates in the latent Gaussian, on the scale of z) and R-INLA (covariates log-linear, as fixed effects) on simulated data with two covariates of known effect.
+ReCP (covariates in the latent Gaussian, on the scale of z) and R-INLA (covariates log-linear, as fixed effects) on simulated data with two covariates of known effect.
 
 Each method has its own model, so its coefficients have their own meaning; the experiment separates two questions.
   1. Calibration: is each method's interval for its OWN coefficients right, on data from its own model?
-       DFD-CP on "inverse" data: beta on the scale of z (true b_z), with the true offset c (the meaning of beta depends on c).
+       ReCP on "inverse" data: beta on the scale of z (true b_z), with the true offset c (the meaning of beta depends on c).
        R-INLA on "lgcp" data: beta on the log scale (true b_log).
      Scores: coverage of the 95% interval, bias, and the sd of the estimates across data sets against the mean
      posterior sd (equal if the intervals have the right width).
   2. Agreement across models: the average partial effect of each covariate on the log intensity,
        APE_j = (1/K) sum_k d log Lambda_k / d x_kj   (per sd of covariate j),
-     a quantity every model defines (= beta_j under the log link).  DFD-CP: d log r / d z = -(r + c)^2 / r, so
+     a quantity every model defines (= beta_j under the log link).  ReCP: d log r / d z = -(r + c)^2 / r, so
      APE_j = beta_j * mean_k(-(r_k + c)^2 / r_k), with r_k the posterior median relative rate (the average over 4,096 bins
      is treated as fixed; the interval is that of beta_j, rescaled).  R-INLA: beta_j.  True APE from the true intensity.
      Scores: bias and RMSE across data sets, for both methods on both true models (no coverage claim across models).
@@ -20,10 +20,10 @@ Covariates (per data set; constant within a bin, standardised over the bins as b
 True models (field Z of range 0.3, drawn on 3 x 3 cells per bin; effects matched at average intensity, where
 d log r / d z = -(1 + c)^2 = -2.25):
     "inverse"  r = 1/z - c,  z = z0 + x^T b_z + Z,  c = 0.5,  b_z = (-0.06, 0.04),  sd(Z) = 0.08;  z0 solved per data set
-               so that the mean relative intensity is exactly 1 (the truth is then exactly in DFD-CP's model family);
+               so that the mean relative intensity is exactly 1 (the truth is then exactly in ReCP's model family);
                fields with z outside (0.02, 1/c] are redrawn (rare).
     "lgcp"     log r = b0 + x^T b_log + Z,  b_log = -(1 + c)^2 b_z = (0.135, -0.09),  sd(Z) = 0.18,  b0 such that mean r = 1.
-DFD-CP uses c = 0.5 (the truth) on "inverse" data, for question 1, and its default offset rule on "lgcp" data.
+ReCP uses c = 0.5 (the truth) on "inverse" data, for question 1, and its default offset rule on "lgcp" data.
 
 Outputs, in experiments/E4/output/:
     exp4a_runs.csv      one row per (true model, events per bin, seed, method)
@@ -31,7 +31,7 @@ Outputs, in experiments/E4/output/:
                         bias and RMSE, map scores, time
 Run from the repo root:
     python experiments/E4/exp4a.py                 64 x 64 bins, 3.5 and 35 events per bin, 50 seeds (~15-20 min)
-    python experiments/E4/exp4a.py --only DFD-CP   one method (the other's rows are kept)
+    python experiments/E4/exp4a.py --only ReCP   one method (the other's rows are kept)
     python experiments/E4/exp4a.py --quick         32 x 32 bins, 3.5 events per bin, 3 seeds, to output/quick/
 """
 import os
@@ -49,7 +49,7 @@ from scipy.optimize import brentq
 
 from basis import hat_basis, indicator_basis, kappa_from_range, alpha_from_sigma, sample_prior
 from data import Bins, exposure
-from inference import DFDCP, RINLA
+from inference import ReCP, RINLA
 import exp1a
 
 # ---------------------------------------------------------------- settings
@@ -58,7 +58,7 @@ B_Z = np.array([-0.06, 0.04])                       # inverse-link truth: coeffi
 B_LOG = -(1 + C_TRUE) ** 2 * B_Z                    # LGCP truth: log effects, matched at average intensity
 SD_FIELD = {"inverse": 0.08, "lgcp": (1 + C_TRUE) ** 2 * 0.08}
 RANGE, RANGE_X1, SUB = 0.3, 0.5, 3
-OWN = {"DFD-CP": "inverse", "R-INLA (eb)": "lgcp"}  # each method's own model
+OWN = {"ReCP": "inverse", "R-INLA (eb)": "lgcp"}  # each method's own model
 methods = list(OWN)
 budget = 600.0
 N_COV = len(B_Z)
@@ -106,8 +106,8 @@ def simulate(truth, bins, seed, events_per_bin):
 
 def fit(method, truth, bins, basis, y, seed, X):
     """Fit; return the method, its info, its own coefficients (lo, mid, hi) and its APE (lo, mid, hi)."""
-    if method == "DFD-CP":
-        f = DFDCP(basis, bins, seed=seed, X=X, c=C_TRUE if truth == "inverse" else "typical", offset="global").fit(y)   # covariates: global offset
+    if method == "ReCP":
+        f = ReCP(basis, bins, seed=seed, X=X, c=C_TRUE if truth == "inverse" else "typical", offset="global").fit(y)   # covariates: global offset
         lo, mid, hi = f.coef_interval(0.95)
         r = np.asarray(f.rate_interval(0.95)[1])
         g = np.mean(f.dlogr_dlatent(r))                                           # mean d log r / d z
@@ -180,7 +180,7 @@ if __name__ == "__main__":
                         f, info, coef, ape = fit(method, truth, bins, basis, y, seed, X)
                         sc = exp1a.score(f, Lam / np.asarray(exposure(y, bins)), y_new)
                         row.update(status="ok", **info, RMSE=sc["RMSE"], NLPD=sc["NLPD"], coverage=sc["coverage"])
-                        true_coef = B_Z if method == "DFD-CP" else B_LOG
+                        true_coef = B_Z if method == "ReCP" else B_LOG
                         for j in range(N_COV):
                             row.update({f"coef_lo{j + 1}": coef[0][j], f"coef_mid{j + 1}": coef[1][j],
                                         f"coef_hi{j + 1}": coef[2][j],
@@ -200,7 +200,7 @@ if __name__ == "__main__":
 
     s = save(rows)
     pd.set_option("display.width", 250)
-    print(f"\nQuestion 1, own coefficients (DFD-CP: b_z = {B_Z} on inverse data; R-INLA: b_log = {B_LOG} on lgcp data):")
+    print(f"\nQuestion 1, own coefficients (ReCP: b_z = {B_Z} on inverse data; R-INLA: b_log = {B_LOG} on lgcp data):")
     c1 = ["truth", "events_per_bin", "method"] + [f"coef_{k}{j}" for j in (1, 2) for k in ("cover", "bias", "sd_est", "sd_post")]
     print(s[[c for c in c1 if c in s]].dropna(subset=["coef_cover1"]).round(4).to_string(index=False))
     print("\nQuestion 2, average partial effect on log intensity (both methods, both truths), and maps:")
