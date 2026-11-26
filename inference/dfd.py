@@ -1,23 +1,31 @@
-"""DFD-CP v3.3: Cox process with a Gaussian field on the offset inverse relative intensity, DFD generalised posterior.
-(v1, plug-in weights with two solves, is archived in archive/dfd_v1.py; v2.4, plug-in tuning score and variances
-from 500 perturb-and-solve draws, in archive/dfd_v2_4.py.  v3.0 = v3.1 with exact variances by SelInv as default.
-v3.2 = v3.1 with the tuning objectives summed over bins rather than averaged, so that L-BFGS-B does not stop early.
-v3.3 = v3.2 with L-BFGS-B stopped at a relative reduction of the objective of 1e-7 (FTOL; scipy's default is 2.2e-9).)
+"""ReCP (called DFD-CP in the code): Cox process with a Gaussian field on the reciprocal (offset inverse) link of the
+relative intensity, fitted by the generalised Bayes posterior of the discrete Fisher divergence (DFD) loss.
+Default, as in the paper: plug-in offset (offset="plugin"), i.e. a first fit with a global offset c gives the per-bin
+offsets c_k = max(r1_k, c/100), r1_k its relative intensity in bin k, and the final fit uses them.
+Requires scikit-sparse (CHOLMOD); fits run on one thread (THREADS) with the AMD ordering (ORDERING).
 
-Model:      y_k ~ Pois(Lambda_k),  Lambda_k = e_k r_k,  r_k = lambda_k / lambda_bar = 1 / z_k - c,
-            z = A theta,  0 < z_k <= 1/c,  theta ~ N(mu0 1, Q^{-1}),  mu0 = 1 / (1 + c)  (flat intensity: r = 1),
+Model:      y_k ~ Pois(Lambda_k),  Lambda_k = e_k r_k,  r_k = lambda_k / lambda_bar = 1 / u_k - c_k,
+            latent z = A theta,  theta ~ N(mu, Q^{-1}),  z_k = g_k u_k  with
+              offset="global":  c_k = c,  g_k = 1:  z_k = u_k in (0, 1/c],  mu = mu0 1,  mu0 = 1 / (1 + c)  (r = 1);
+              offset="plugin":  g_k = c_k:          z_k = c_k u_k in (0, 1],  r_k = c_k (1 / z_k - 1),
+                                mu at node j = average of c_k / (1 + c_k) over the bins k it touches (weights |A_kj|),
+                                so that the prior median of r_k is about 1 (lambda_bar), as with the global offset;
             Q = Q_t(rho) ⊗ alpha Q0(kappa),  range = sqrt(8) / kappa,  sigma^2 = 1 / (4 pi kappa^2 alpha).
-            c >= 0 is an offset in the link: c z = expit(log c - log r), log-like for r near c, inverse for r >> c.
+            c >= 0 is an offset in the link: c u = expit(log c - log r), log-like for r near c, inverse for r >> c.
+            Plug-in offset (v3.8 default): c_k from a first DFD-CP fit with the global offset (see v3.8 above).
+            Global offset (v3.6; offset="global"):
             Default c = typical relative intensity (typical_rate): the geometric mean, over blocks of bins with
             expected count >= 10, of the block relative intensity (Y_b + 1/2) / E_b.  The link is a logistic function
             of log r centred at log c, so c is set to the average log relative intensity; the half count keeps empty
             blocks finite, so that c > 0 even when most of the region is empty (v2.3; v2.2 used the median, which is 0
             when more than half of the blocks are empty).  c = 0 gives the plain inverse link.
-Loss:       DFD of the superposed count y_k + w_k,  w_k ~ Pois(c e_k) independent  (mean e_k / z_k, Poisson superposition),
-            averaged over w_k (closed form, the loss is quadratic in the count)  ->  Gaussian site on z_k:
-            tau_k = 2 beta_k [(y_k + c e_k)^2 + c e_k] / e_k^2,    nu_k = 2 beta_k (y_k + c e_k + 1) / e_k.
-Weights:    beta_k = H / J of this averaged loss at Lambda = e_k (data-free; posterior variance = sandwich variance),
-            H = 2 (L' + L'^2) / e^2,  J = Var_y of the gradient,  L' = Lambda + c e   (beta_offset; c = 0: beta_fn).
+Loss:       DFD of the superposed count y_k + w_k,  w_k ~ Pois(c_k e_k) independent  (mean e_k / u_k, Poisson superposition),
+            averaged over w_k (closed form, the loss is quadratic in the count)  ->  Gaussian site on u_k:
+            tau_k = 2 eta_k [(y_k + c_k e_k)^2 + c_k e_k] / e_k^2,    nu_k = 2 eta_k (y_k + c_k e_k + 1) / e_k,
+            i.e. on z_k = g_k u_k:  tau_k / g_k^2  and  nu_k / g_k.
+Learning rate: eta_k = H / J of this averaged loss at Lambda = e_k (global offset) or Lambda = c_k e_k (plug-in offset),
+            data-free given c_k (posterior variance = sandwich variance),
+            H = 2 (L' + L'^2) / e^2,  J = Var_y of the gradient,  L' = Lambda + c e   (learning_rate_dfdcp; c = 0: learning_rate_dfdb).
 Posterior:  P = Q + A^T diag(tau) A,   P m = b = Q mu + A^T nu,   mu = mu0 1   (ONE solve);
             theta | y ~ N(m, P^{-1}) truncated to 0 < z <= 1/c.
 Tuning:     binomial thinning  y_tr ~ Bin(y, q),  y_te = y - y_tr  (independent Poisson given lambda).
@@ -39,6 +47,13 @@ Spread:     theta_s = P^{-1} (b + R eps_1 + A^T (sqrt(tau) ⊙ eps_2)) ~ N(m, P^
             selected inversion (SelInv, `selinv` package) with the ordering of the fit's CHOLMOD factor; not the default,
             since intermittent native crashes were seen with it (29 Oct 2026).
             Intervals from the marginal of z_k truncated to (0, 1/c] (closed-form quantiles), mapped by r = 1/z - c.
+Covariates: z = A theta + Xs beta,  beta ~ N(0, coef_sd^2 I),  Xs = X standardised over the bins inside the window
+            (mean 0, sd 1), so that z = mu0 (r = 1) at average covariates.  The latent vector is (theta, beta), with
+            design [A, Xs], prior precision blockdiag(Q, I / coef_sd^2) and prior mean (mu0 1, 0): the posterior is still
+            a truncated Gaussian, jointly in (theta, beta), with the same weights, offset, tuning and spread.
+            beta_j is the change in z per standard deviation of covariate j; rate_ratio_interval gives its effect on
+            the relative rate at average intensity, RR_j = r(mu0 + beta_j) / r(mu0) = 1 / (mu0 + beta_j) - c.
+            T = 1 only; variances="exact" is not available with covariates.
 Numerics:   everything sparse; every solve is one sparse Cholesky (CHOLMOD via scikit-sparse); for T = 1, Q and P are
             assembled on one fixed sparsity pattern (that of C + G + H + A^T A).  Requires scikit-sparse (selinv and
             numba only for variances="exact").  Without scikit-sparse, importing this module raises an error, unless
@@ -83,15 +98,26 @@ try:
 except ImportError:
     njit = None
 
+try:
+    from threadpoolctl import threadpool_limits                 # BLAS / OpenMP threads used by CHOLMOD and NumPy
+except ImportError:
+    threadpool_limits = None
+    warnings.warn("DFD-CP: threadpoolctl not found, the number of threads is not limited.", stacklevel=2)
+
 Z_MIN = 1e-3           # floor on z in the tuning score (z <= 0 can occur before truncation)
 R_MIN = 1e-6           # floor on the relative rate in the outputs (r = 0 at the bound z = 1/c)
-FTOL = 1e-7            # L-BFGS-B stops when the relative reduction of the tuning objective falls below this (v3.3)
+FTOL_WARMUP = 2.220446049250313e-09   # stage 1 (cheap plug-in score): L-BFGS-B stops at this relative reduction (scipy's default)
+FTOL_PRED = 1e-7                      # stage 2 (predictive score, about 3x the cost per evaluation): looser
+THREADS = 1                           # BLAS / OpenMP threads during a fit (one thread was faster than eight)
+SIGMA_MAX_START = 10.0                # upper bound of sigma in the tuning, raised to SIGMA_MAX if reached (v3.6)
+SIGMA_MAX = 1000.0
+ORDERING = "amd"                      # CHOLMOD fill-reducing ordering (v3.8.2; its default chose METIS, about 2x slower)
 
 
 class _Solver:
     """b -> P^{-1} b  (b of shape (p,) or (p, k)).  .perm: the fill-reducing ordering of the CHOLMOD factor (None for
     SuperLU), read only when asked for (variances="exact"): reading it leaks the whole factor in scikit-sparse, about
-    21 MB per factorisation at 128 x 128, which got the E1 runs killed for memory (claude-tests/test26_leak.py)."""
+    21 MB per factorisation at 128 x 128, which got runs killed for memory."""
 
     def __init__(self, solve, f=None):
         self._solve, self._f = solve, f
@@ -112,7 +138,10 @@ def factor(P):
     if cholmod is None:
         lu = spla.splu(P, permc_spec="MMD_AT_PLUS_A", diag_pivot_thresh=0.0, options=dict(SymmetricMode=True))
         return _Solver(lu.solve)
-    f = cholmod(P)
+    try:
+        f = cholmod(P, order=ORDERING)                              # scikit-sparse >= 0.5
+    except TypeError:
+        f = cholmod(P, ordering_method=ORDERING)                    # scikit-sparse 0.4
     return _Solver(f.solve if hasattr(f, "solve") else f, f)
 
 
@@ -235,15 +264,15 @@ def truncated_quantiles(zbar, v, hi, J):
     return zc, dz_dzbar, dz_dv
 
 
-def beta_fn(Lam):
-    """beta = H / J for the plain Poisson DFD loss (c = 0):  Lambda^2 (Lambda + 1) / (2 (Lambda^2 + 4 Lambda + 1))."""
+def learning_rate_dfdb(Lam):
+    """Learning rate H / J for the plain Poisson DFD loss (c = 0):  Lambda^2 (Lambda + 1) / (2 (Lambda^2 + 4 Lambda + 1))."""
     return Lam**2 * (Lam + 1) / (2 * (Lam**2 + 4 * Lam + 1))
 
 
-def beta_offset(Lam, c, e):
-    """beta = H / J for the DFD loss averaged over w ~ Pois(c e), y ~ Pois(Lam), at the truth z = e / (Lam + c e).
+def learning_rate_dfdcp(Lam, c, e):
+    """Learning rate H / J for the DFD loss averaged over w ~ Pois(c e), y ~ Pois(Lam), at the truth z = e / (Lam + c e).
     Unweighted gradient / 2 = a (y^2 + 2 c e y) + d y + const,  a = z / e^2,  d = (2 c z - 1) / e.
-    c = 0 gives beta_fn(Lam)."""
+    c = 0 gives learning_rate_dfdb(Lam)."""
     Lp = Lam + c * e
     z = e / Lp
     a, d = z / e**2, (2 * c * z - 1) / e
@@ -281,25 +310,49 @@ def ar1(T, rho):
 
 
 class DFDCP:
-    version = "v3.3"
+    version = "v3.8.2"
+    default_offset = "plugin"          # offset used when offset=None and c="typical" (subclasses may set "global")
 
     def __init__(self, basis, bins, q=0.8, n_splits=1, seed=0, n_samples=250,
                  prior_range=(0.05, 0.05), prior_sigma=(2.0, 0.05), c="typical", mu0=None, m_quad=2,
-                 score="predictive", n_tune=30, n_q_tune=15, variances="draws"):
+                 score="predictive", n_tune=30, n_q_tune=15, variances="draws", X=None, coef_sd=10.0, offset=None):
         """q: thinning probability (train fraction).  n_splits: thinning splits averaged in the score.
-        c: link offset, "typical" (typical relative intensity on blocks of bins, set in fit; see typical_rate)
-           or a number >= 0 (0 = plain inverse link).
+        c: link offset, "typical" (set in fit from the counts) or a number >= 0 (0 = plain inverse link; global).
+        offset: "plugin" (v3.8: c_k from a first fit with the global offset) or "global" (v3.6: one c, typical_rate
+           when c="typical");  None: the class attribute default_offset ("plugin") if c="typical", else "global".
         mu0: prior mean of z (None: 1 / (1 + c), the value at flat intensity).
         prior_range = (r0, a): P(range < r0) = a.  prior_sigma = (s0, a): P(sigma > s0) = a  (R-INLA's defaults here).
         n_samples: perturb-and-solve draws for the posterior spread (variances="draws").
         variances: "draws" (default, n_samples perturb-and-solve draws) or "exact" (selected inversion with the
         `selinv` package; not the default: intermittent native crashes were seen with it, 29 Oct 2026).
         score: tuning score, "predictive" (v3.0) or "plug-in" (v2.4).  n_tune, n_q_tune: draws and quantiles in the
-        predictive score."""
+        predictive score.
+        X: covariates, (K, n_cov) array, one row per bin (v3.5; None: no covariates, as in v3.4).  coef_sd: prior
+        standard deviation of their coefficients beta, on the scale of z per standard deviation of the covariate."""
         self.basis, self.bins = basis, bins
         self.q, self.n_splits, self.seed, self.n_samples = q, n_splits, seed, n_samples
         self.c_arg, self.mu0_arg = c, mu0
+        if offset is None:
+            offset = type(self).default_offset if c == "typical" else "global"
+        assert offset in ("plugin", "global")
+        assert offset == "global" or (c == "typical" and mu0 is None), "offset='plugin' sets c and mu0 itself"
+        self.offset_arg = offset
+        self._init_kw = dict(q=q, n_splits=n_splits, seed=seed, prior_range=prior_range, prior_sigma=prior_sigma,
+                             m_quad=m_quad, n_tune=n_tune, n_q_tune=n_q_tune, X=X, coef_sd=coef_sd)   # for stage 1
         self.A = build_A(basis, bins, m_quad)                                  # sparse (K, p)
+        self.n_field = self.A.shape[1]
+
+        # Covariates (v3.5): standardised over the bins inside the window, appended to the design as dense columns
+        self.n_cov = 0 if X is None else np.asarray(X).reshape(bins.K, -1).shape[1]
+        if self.n_cov:
+            X = np.asarray(X, dtype=float).reshape(bins.K, -1)
+            inside = np.asarray(bins.area) > 0
+            self.x_mean, self.x_sd = X[inside].mean(axis=0), X[inside].std(axis=0)
+            assert np.all(self.x_sd > 0), "a covariate is constant inside the window"
+            self.Xs = np.where(inside[:, None], (X - self.x_mean) / self.x_sd, 0.0)
+            self.coef_sd = float(coef_sd)
+            self.A_field = self.A
+            self.A = sp.hstack([self.A_field, sp.csr_matrix(self.Xs)]).tocsr()
 
         # Q0(kappa) = kappa^4 C + 2 kappa^2 G + H,  H = G C^{-1} G
         cdiag = basis.C.diagonal()
@@ -315,18 +368,24 @@ class DFDCP:
         assert score in ("predictive", "plug-in") and variances in ("draws", "exact")
         self.score_kind, self.n_tune, self.n_q_tune = score, n_tune, n_q_tune
         if variances == "exact" and _selinv is None:
-            raise ImportError("variances='exact' needs the selinv package (see RUNNING.md)")
+            raise ImportError("variances='exact' needs the selinv package (see README.md)")
         self.variances = variances
 
-        # Fixed sparsity pattern for Q and P (T = 1): that of C + G + H + A^T A;  Q = alpha (kappa^4 C + 2 kappa^2 G + H)
+        # Fixed sparsity pattern for Q and P (T = 1): that of C + G + H + A^T A (with covariates, also |A|^T |A|);  Q = alpha (kappa^4 C + 2 kappa^2 G + H)
         # is a combination of three fixed value arrays on it, and A^T diag(tau) A is put on it once per data set.
-        p = self.C.shape[0]
-        U = sp.csc_matrix(abs(self.C) + abs(self.G) + abs(self.H) + abs(self.A.T @ self.A))
+        p = self.n_lat = self.n_field + self.n_cov
+        pad = lambda M: sp.block_diag((M, sp.csr_matrix((self.n_cov, self.n_cov)))).tocsr() if self.n_cov else M
+        U = abs(pad(self.C)) + abs(pad(self.G)) + abs(pad(self.H)) + abs(self.A.T @ self.A)
+        if self.n_cov:                                                         # entries A^T A may lose to cancellation
+            U = U + abs(self.A).T @ abs(self.A)
+        U = sp.csc_matrix(U)
         U.sum_duplicates()
         U.sort_indices()
         self._U = (U.indptr, U.indices)
         self._keys = np.repeat(np.arange(p, dtype=np.int64), np.diff(U.indptr)) * p + U.indices
-        self._Cd, self._Gd, self._Hd = (self._on_pattern(M) for M in (self.C, self.G, self.H))
+        self._Cd, self._Gd, self._Hd = (self._on_pattern(pad(M)) for M in (self.C, self.G, self.H))
+        if self.n_cov:                                                         # prior precision of beta (fixed)
+            self._Bd = self._on_pattern(sp.diags(np.r_[np.zeros(self.n_field), np.full(self.n_cov, coef_sd**-2.0)]))
         self._tau = self._Wd = None
 
     # ---------------------------------------------------------------- hyperparameters and prior
@@ -359,15 +418,28 @@ class DFDCP:
         return out
 
     def _matrix(self, data):
-        return sp.csc_matrix((data, self._U[1], self._U[0]), shape=(self.C.shape[0],) * 2)
+        return sp.csc_matrix((data, self._U[1], self._U[0]), shape=(self.n_lat,) * 2)
+
+    def prior_mean(self, n):
+        """Prior mean of the latent vector of length n: mu0 for the field (a number, or one value per node with the
+        plug-in offset), 0 for the coefficients beta."""
+        if np.ndim(self.mu0) == 0:
+            mu = np.full(n, self.mu0)
+        else:
+            mu = np.zeros(n)
+            mu[:len(self.mu0)] = self.mu0
+        if self.n_cov:
+            mu[n - self.n_cov:] = 0.0
+        return mu
 
     def prior(self, psi):
         """Q = Q_t(rho) ⊗ alpha Q0(kappa)  and  [dQ / dpsi_j]."""
         alpha, kappa, rho = self.hyper(psi)
         if self.T == 1:                                                        # on the fixed pattern
-            Qd = alpha * (kappa**4 * self._Cd + 2 * kappa**2 * self._Gd + self._Hd)
+            Qs = alpha * (kappa**4 * self._Cd + 2 * kappa**2 * self._Gd + self._Hd)   # field part
+            Qd = Qs + self._Bd if self.n_cov else Qs
             self._Qd = Qd
-            return self._matrix(Qd), [self._matrix(2 * alpha * (self._Hd - kappa**4 * self._Cd)), self._matrix(-2 * Qd)]
+            return self._matrix(Qd), [self._matrix(2 * alpha * (self._Hd - kappa**4 * self._Cd)), self._matrix(-2 * Qs)]
         Q0 = kappa**4 * self.C + 2 * kappa**2 * self.G + self.H
         dQ0 = 2 * (self.H - kappa**4 * self.C)                                 # d(Q0 / alpha-scale) / d log range
         Qt, dQt, _ = ar1(self.T, rho)
@@ -376,20 +448,23 @@ class DFDCP:
 
     # ---------------------------------------------------------------- the solve
     def sites(self, y, e):
-        """Averaged superposed DFD sites (tau, nu) and the data-free weights beta = beta_offset(e, c, e).
-        Bins with e = 0 (outside the window) carry no data: tau = nu = 0."""
-        c, obs = self.c, e > 0
-        tau, nu, beta = np.zeros_like(e), np.zeros_like(e), np.zeros_like(e)
+        """Averaged superposed DFD sites (tau, nu) on z = g u and the learning rates eta = learning_rate_dfdcp(Lambda, c_k, e)
+        at Lambda = e (global offset) or Lambda = c_k e (plug-in offset).  Bins with e = 0 (outside the window) carry no
+        data: tau = nu = 0."""
+        obs = e > 0
+        c = self.c if np.ndim(self.c) == 0 else self.c[obs]
+        g = self.g if np.ndim(self.g) == 0 else self.g[obs]
+        tau, nu, lr = np.zeros_like(e), np.zeros_like(e), np.zeros_like(e)
         y, e = y[obs], e[obs]
-        beta[obs] = beta_offset(e, c, e)
-        tau[obs] = 2 * beta[obs] * ((y + c * e) ** 2 + c * e) / e**2
-        nu[obs] = 2 * beta[obs] * (y + c * e + 1) / e
-        return tau, nu, beta
+        lr[obs] = learning_rate_dfdcp(e if np.ndim(self.g) == 0 else c * e, c, e)    # at e (global) or c_k e_k (plug-in)
+        tau[obs] = 2 * lr[obs] * ((y + c * e) ** 2 + c * e) / e**2 / g**2
+        nu[obs] = 2 * lr[obs] * (y + c * e + 1) / e / g
+        return tau, nu, lr
 
     def solve(self, y, e, Q):
         """One solve:  P m = Q mu + A^T nu,  P = Q + A^T diag(tau) A."""
-        A, mu = self.At, np.full(Q.shape[0], self.mu0)
-        tau, nu, beta = self.sites(y, e)
+        A, mu = self.At, self.prior_mean(Q.shape[0])
+        tau, nu, lr = self.sites(y, e)
         b = Q @ mu + A.T @ nu
         if self.T == 1:                                                        # on the fixed pattern
             if self._tau is None or not np.array_equal(tau, self._tau):       # once per data set
@@ -399,7 +474,7 @@ class DFDCP:
         else:
             P = Q + A.T @ sp.diags(tau) @ A
         solve = factor(P)
-        return SimpleNamespace(m=solve(b), b=b, tau=tau, beta=beta, solve=solve, P=P)
+        return SimpleNamespace(m=solve(b), b=b, tau=tau, learning_rate=lr, solve=solve, P=P)
 
     # ---------------------------------------------------------------- tuning
     def split(self, y):
@@ -411,27 +486,29 @@ class DFDCP:
 
     def score(self, psi, Y_tr, Y_te):
         """S(psi) = mean over splits of sum_k Y'_k log L'_k - L'_k  (held-out superposed counts, constants dropped),
-        Y'_k = y_te_k + c (1-q) e_k,  L'_k = (1-q) e_k / z_k(y_tr);  exact gradient
+        Y'_k = y_te_k + c_k (1-q) e_k,  L'_k = (1-q) e_k g_k / z_k(y_tr);  exact gradient
         dS/dpsi_j = lam^T dQ_j (mu - m),   P lam = A^T g,   g = dS/dz."""
         Q, dQ = self.prior(psi)
         A, e, e_te = self.At, self.q * self.e, (1 - self.q) * self.e
         S, grad = 0.0, np.zeros(len(psi))
+        mu = self.prior_mean(Q.shape[0])
         for y, y_te in zip(Y_tr, Y_te):
             s = self.solve(y, e, Q)
             z = A @ s.m
             zc = np.maximum(z, Z_MIN)
-            Yp, Lp = y_te + self.c * e_te, e_te / zc
-            S += (xlogy(Yp, Lp) - Lp).sum()
-            g = np.where(z > Z_MIN, -(Yp - Lp) / zc, 0.0)
+            obs = e_te > 0                                                     # bins outside the window carry no data (v3.8.1)
+            Yp, Lp = y_te + self.c * e_te, e_te * self.g / zc
+            S += np.where(obs, xlogy(Yp, Lp) - Lp, 0.0).sum()
+            g = np.where(obs & (z > Z_MIN), -(Yp - Lp) / zc, 0.0)
             lam = s.solve(A.T @ g)
-            grad += [lam @ (D @ (self.mu0 - s.m)) for D in dQ]
+            grad += [lam @ (D @ (mu - s.m)) for D in dQ]
         return S / len(Y_tr), grad / len(Y_tr)
 
     def _bounds(self):
         x0, x1, y0, y1 = self.bins.extent
         diam = np.hypot(x1 - x0, y1 - y0)
         h = max(x1 - x0, y1 - y0) / (max(self.basis.shape) - 1)                 # node spacing
-        bounds = [(np.log(0.5 * h), np.log(10 * diam)), (np.log(0.01), np.log(10.0))]   # range >= half a node spacing
+        bounds = [(np.log(0.5 * h), np.log(10 * diam)), (np.log(0.01), np.log(getattr(self, "_sigma_max", SIGMA_MAX_START)))]   # range >= half a node spacing; sigma <= 10, then 1000 (v3.6)
         return diam, bounds + ([(-3.0, 3.0)] if self.T > 1 else [])
 
     def tune(self, Y_tr, Y_te, range0=None, sigma0=(0.5,), rho0=0.5):
@@ -441,8 +518,9 @@ class DFDCP:
         The objectives are sums over bins, not averages (v3.2): L-BFGS-B stops when the projected gradient falls below
         an absolute tolerance (1e-5), and per-bin averages made the gradient so small on flat stretches of the score
         that it stopped far from the optimum (BCI, 125,000 bins: stage 1 stopped at a range of 73 m instead of 10 m).
-        L-BFGS-B stops when the relative reduction of the objective falls below FTOL = 1e-7 (v3.3): scipy's default,
-        2.2e-9, gave the same solutions on BCI and on LGCP simulations at up to 2.4 times the cost (claude-tests/test30)."""
+        L-BFGS-B stops when the relative reduction of the objective falls below FTOL_WARMUP = 2.2e-9 in stage 1, so that the
+        cheap warm-up reaches the optimum's neighbourhood, and FTOL_PRED = 1e-7 in stage 2, which only polishes it (v3.4;
+        a common 1e-7 let stage 1 stop early, leaving the travelling to stage 2)."""
         diam, bounds = self._bounds()
         psi0 = [np.log(0.2 * diam if range0 is None else range0), 0.0] + ([np.arctanh(rho0)] if self.T > 1 else [])
 
@@ -454,7 +532,8 @@ class DFDCP:
         best = None
         for s0 in np.atleast_1d(sigma0):
             psi0[1] = np.log(s0)
-            opt = minimize(fun, np.array(psi0), jac=True, method="L-BFGS-B", bounds=bounds, options=dict(ftol=FTOL))
+            opt = minimize(fun, np.array(psi0), jac=True, method="L-BFGS-B", bounds=bounds,
+                           options=dict(ftol=FTOL_WARMUP))
             if best is None or opt.fun < best.fun:
                 best = opt
         self.opt_plugin = self.opt = best
@@ -468,25 +547,37 @@ class DFDCP:
             lp, dlp = self.log_prior(psi)
             return -(S + lp), -(dS + dlp)
 
-        self.opt = minimize(fun_pred, best.x, jac=True, method="L-BFGS-B", bounds=bounds, options=dict(ftol=FTOL))
+        self.opt = minimize(fun_pred, best.x, jac=True, method="L-BFGS-B", bounds=bounds, options=dict(ftol=FTOL_PRED))
         return self.opt.x
 
     # ---------------------------------------------------------------- predictive tuning score
     def z_hi(self):
-        """Upper truncation point of z (r >= 0):  1/c  (inf for c = 0)."""
+        """Upper truncation point of z (r >= 0):  1/c  (inf for c = 0);  1 with the plug-in offset."""
+        if self.offset == "plugin":
+            return 1.0
         return 1 / self.c if self.c > 0 else np.inf
+
+    def _per_bin(self, v, z):
+        """v (number, or one value per bin) shaped to broadcast against z ((K,) or (K, J))."""
+        return v if np.ndim(v) == 0 or np.ndim(z) == 1 else np.asarray(v)[:, None]
 
     def drate(self, z):
         """d r / d z for r = link(z) (0 where the floor R_MIN is active)."""
-        return np.where(1.0 / z - self.c > R_MIN, -1.0 / z**2, 0.0)
+        c, g = self._per_bin(self.c, z), self._per_bin(self.g, z)
+        return np.where(g / z - c > R_MIN, -g / z**2, 0.0)
 
     def _predictive_setup(self, y_tr, y_te):
         """Everything in the predictive score that does not depend on psi (T = 1, one split)."""
         A = sp.csr_matrix(self.At)
         A.eliminate_zeros()
         A.sort_indices()
-        assert np.all(np.diff(A.indptr) == 4), "each bin should touch exactly the 4 nodes of its cell"
-        self._idx, self._aw = A.indices.reshape(-1, 4), A.data.reshape(-1, 4)
+        Af = A
+        if self.n_cov:                                                         # blocks: the field nodes of each bin
+            Af = sp.csr_matrix(self.A_field)
+            Af.eliminate_zeros()
+            Af.sort_indices()
+        assert np.all(np.diff(Af.indptr) == 4), "each bin should touch exactly the 4 nodes of its cell"
+        self._idx, self._aw = Af.indices.reshape(-1, 4), Af.data.reshape(-1, 4)
         self._y_te = y_te
         self._e_tr, self._e_te = self.q * self.e, (1 - self.q) * self.e
         self._obs = self._e_te > 0
@@ -503,6 +594,8 @@ class DFDCP:
         self._CE = self.C @ (self.C_isqrt @ eps1)                              # R eps1 = sqrt(alpha) (kappa^2 CE + GE)
         self._GE = self.G @ (self.C_isqrt @ eps1)
         self._N2 = A.T @ (np.sqrt(tau)[:, None] * eps2)                        # A^T sqrt(tau) eps2
+        if self.n_cov:                                                         # beta part of R eps1 (fixed)
+            self._Eb = rng.standard_normal((self.n_cov, self.n_tune)) / self.coef_sd
         self._Acsr = A
 
     def predictive_score(self, psi):
@@ -510,20 +603,24 @@ class DFDCP:
         variances block Rao-Blackwellised from the fixed draws)."""
         A, n, Bk, J = self._Acsr, self.n_tune, self._blocks, self.n_q_tune
         alpha, kappa, _ = self.hyper(psi)
-        Qd = alpha * (kappa**4 * self._Cd + 2 * kappa**2 * self._Gd + self._Hd)
+        Qs = alpha * (kappa**4 * self._Cd + 2 * kappa**2 * self._Gd + self._Hd)   # field part
+        Qd = Qs + self._Bd if self.n_cov else Qs
         Q = self._matrix(Qd)
-        dQ = [self._matrix(2 * alpha * (self._Hd - kappa**4 * self._Cd)), self._matrix(-2 * Qd)]
+        dQ = [self._matrix(2 * alpha * (self._Hd - kappa**4 * self._Cd)), self._matrix(-2 * Qs)]
         QBB = alpha * (kappa**4 * Bk["C"] + 2 * kappa**2 * Bk["G"] + Bk["H"])
         dQBB = [2 * alpha * (Bk["H"] - kappa**4 * Bk["C"]), -2 * QBB]
         PBB = QBB + Bk["W"]
 
         # posterior mean and draws (one factorisation)
         solve = factor(self._matrix(Qd + self._Wd_tr))
-        mu = np.full(Q.shape[0], self.mu0)
+        mu = self.prior_mean(Q.shape[0])
         m = solve(Q @ mu + self._Atnu)
         zbar = A @ m
         Reps = np.sqrt(alpha) * (kappa**2 * self._CE + self._GE)
         dReps = [Reps - 2 * np.sqrt(alpha) * kappa**2 * self._CE, -Reps]
+        if self.n_cov:                                                         # beta rows: fixed, no psi-derivative
+            Reps = np.vstack([Reps, self._Eb])
+            dReps = [np.vstack([d, np.zeros_like(self._Eb)]) for d in dReps]
         r = Reps + self._N2                                                    # r_s = P delta_s
         delta = solve(r)
         Ad = A @ delta
@@ -567,7 +664,13 @@ class DFDCP:
     # ---------------------------------------------------------------- end-to-end
     def fit(self, y, range0=None, sigma0=(0.5,), rho0=0.5, psi=None):
         """y: (K,) or (T, K) counts.  Set c, tune (range, sigma[, rho]), then the posterior at those values.
-        psi: fixed (log range, log sigma[, atanh rho]) instead of tuning."""
+        psi: fixed (log range, log sigma[, atanh rho]) instead of tuning.  Runs on THREADS BLAS / OpenMP threads."""
+        if threadpool_limits is None:
+            return self._fit(y, range0, sigma0, rho0, psi)
+        with threadpool_limits(limits=THREADS):
+            return self._fit(y, range0, sigma0, rho0, psi)
+
+    def _fit(self, y, range0, sigma0, rho0, psi):
         t0 = time.time()
 
         # Data
@@ -575,35 +678,94 @@ class DFDCP:
         self.T = y.shape[0]
         self.y = y.ravel()
         self.e = np.tile(np.asarray(exposure(y, self.bins)), self.T)
+        assert not (self.n_cov and self.T > 1), "covariates are implemented for T = 1 only"
         self.At = sp.kron(sp.identity(self.T), self.A).tocsr() if self.T > 1 else self.A
 
         # Link offset and prior mean
-        if self.c_arg == "typical":
-            self.c = typical_rate(self.y.reshape(self.T, -1), self.e.reshape(self.T, -1), self.bins)
+        self.offset = self.offset_arg
+        if self.offset == "plugin" and (self.T > 1 or self.n_splits > 1):
+            warnings.warn("DFD-CP: the plug-in offset is implemented for T = 1 and n_splits = 1; using the global offset")
+            self.offset = "global"
+        if self.offset == "plugin":                                            # stage 1: global offset, point estimate
+            t1 = time.time()
+            f1 = self._stage1(self.y, range0, sigma0, rho0)
+            self.psi1, self.c_global, self.t_stage1 = f1.psi, f1.c, time.time() - t1
+            self._c_final = self._pilot(f1)
+            self._set_plugin_offset(self._c_final)
+            range0 = float(np.exp(self.psi1[0]))                               # stage 2 tuning starts near stage 1
+            sigma0 = (float(np.exp(self.psi1[1]) * self.c_typical),)
         else:
-            self.c = float(self.c_arg)
-        self.mu0 = 1.0 / (1.0 + self.c) if self.mu0_arg is None else float(self.mu0_arg)
+            if self.c_arg == "typical":
+                self.c = typical_rate(self.y.reshape(self.T, -1), self.e.reshape(self.T, -1), self.bins)
+            else:
+                self.c = float(self.c_arg)
+            self.g = 1.0
+            self.mu0 = 1.0 / (1.0 + self.c) if self.mu0_arg is None else float(self.mu0_arg)
+            self.c_typical = self.c
 
         # Tune hyperparameters (unless given)
         if psi is None:
             Y_tr, Y_te = self.split(self.y)
+            if self.offset == "plugin":                                        # tuning: pilot from the training part only
+                self._set_plugin_offset(self._pilot(self._stage1(Y_tr[0], psi=self.psi1)))
+            self._sigma_max = SIGMA_MAX_START
             self.psi = self.tune(Y_tr, Y_te, range0, sigma0, rho0)
+            if self.psi[1] > np.log(SIGMA_MAX_START) - 1e-3:                   # sigma at 10: raise the bound, tune again
+                self._sigma_max = SIGMA_MAX
+                rho_start = np.tanh(self.psi[2]) if self.T > 1 else rho0
+                self.psi = self.tune(Y_tr, Y_te, np.exp(self.psi[0]), (np.exp(self.psi[1]),), rho_start)
+            _, bounds = self._bounds()
+            names = ["range", "sigma", "rho"][:len(self.psi)]
+            self.at_bound = " ".join(n for n, v, (lo, hi) in zip(names, self.psi, bounds) if min(v - lo, hi - v) < 1e-3)
+            if self.at_bound:
+                warnings.warn(f"DFD-CP: tuned {self.at_bound} at the bound of the optimiser (psi = {np.round(self.psi, 3)})")
         else:
             self.psi = np.asarray(psi, dtype=float)
+            self.at_bound = ""
         self.alpha, self.kappa, self.rho = self.hyper(self.psi)
         self.range, self.sigma = float(np.exp(self.psi[0])), float(np.exp(self.psi[1]))
+        if self.offset == "plugin":                                            # final fit: pilot from all the counts
+            self._set_plugin_offset(self._c_final)
 
-        # Posterior mean at the tuned values, and its spread
+        # Posterior mean at the tuned values, and its spread (not for a stage-1 fit, which only needs the mean)
         Q, _ = self.prior(self.psi)
         s = self.solve(self.y, self.e, Q)
-        self.m, self.beta = s.m, s.beta
-        self.z_var = self.spread(s)
+        self.m, self.learning_rate = s.m, s.learning_rate
+        self.z_var = None if getattr(self, "_point_only", False) else self.spread(s)
+        if self.n_cov:                                                         # coefficients: exact Gaussian moments
+            E = np.zeros((self.n_lat, self.n_cov))
+            E[self.n_field:, :] = np.eye(self.n_cov)
+            self.coef_mean, self.coef_cov = s.m[self.n_field:].copy(), s.solve(E)[self.n_field:, :]
         self.t_fit = time.time() - t0
         return self
+
+    # ---------------------------------------------------------------- plug-in offset (v3.8)
+    def _stage1(self, y, range0=None, sigma0=(0.5,), rho0=0.5, psi=None):
+        """Stage 1: DFD-CP with the global offset on counts y, tuned with the cheap plug-in score (or at psi), posterior
+        mean only (no spread)."""
+        f = DFDCP(self.basis, self.bins, n_samples=1, score="plug-in", c="typical", offset="global", **self._init_kw)
+        f._point_only = True
+        return f._fit(np.asarray(y, dtype=float), range0, sigma0, rho0, psi)
+
+    @staticmethod
+    def _pilot(f):
+        """c_k from a stage-1 fit f: its relative intensity at the posterior mean, floored at 1% of its global c."""
+        return np.maximum(f.link(f.At @ f.m), 0.01 * f.c)
+
+    def _set_plugin_offset(self, c):
+        """Offsets c_k (one per bin): g = c, node prior mean = average of c / (1 + c) over the bins each node touches
+        (weights |A_kj|, bins inside the window), so that the prior median of r_k is about 1, and c_typical."""
+        self.c = self.g = np.asarray(c, dtype=float)
+        obs = self.e > 0
+        Af = abs(sp.csr_matrix(self.A_field if self.n_cov else self.A))
+        w = Af.T @ obs.astype(float)
+        self.mu0 = np.where(w > 0, (Af.T @ np.where(obs, self.c / (1 + self.c), 0.0)) / np.maximum(w, 1e-300), 0.5)
+        self.c_typical = float(np.median(self.c[obs]))
 
     def spread(self, s, batch=100):
         """Var(z_k): perturb-and-solve draws (default), or exact by selected inversion (variances="exact")."""
         if self.variances == "exact" and s.solve.perm is not None:
+            assert not self.n_cov, "variances='exact' is not available with covariates"
             return exact_variances(s.P, self.At, s.solve.perm)
         return self.spread_draws(s, batch)
 
@@ -613,6 +775,8 @@ class DFDCP:
         R = np.sqrt(self.alpha) * (self.kappa**2 * self.C + self.G) @ self.C_isqrt
         if self.T > 1:
             R = sp.kron(ar1(self.T, self.rho)[2].T, R)
+        if self.n_cov:                                                         # Q = R R^T with the beta block
+            R = sp.block_diag((R, sp.identity(self.n_cov) / self.coef_sd)).tocsr()
         A, z = self.At, self.At @ s.m
         rng = np.random.default_rng(self.seed + 1)
         ss = np.zeros(A.shape[0])
@@ -625,25 +789,53 @@ class DFDCP:
 
     # ---------------------------------------------------------------- outputs
     def link(self, z):
-        """Relative rate r = lambda / lambda_bar = 1 / z - c  (floored at R_MIN)."""
-        return np.maximum(1.0 / z - self.c, R_MIN)
+        """Relative rate r = lambda / lambda_bar = g / z - c  (1 / z - c with the global offset, c_k (1 / z - 1) with
+        the plug-in offset; floored at R_MIN)."""
+        return np.maximum(self._per_bin(self.g, z) / z - self._per_bin(self.c, z), R_MIN)
+
+    def dlogr_dlatent(self, r):
+        """d log r_k / d z_k at relative rates r (K,):  -(r + c)^2 / (g r)  (-(r + c)^2 / r with the global offset)."""
+        return -(r + self.c) ** 2 / (self.g * r)
+
+    def coef_interval(self, level=0.95):
+        """(lo, mean, hi) of the coefficients beta (scale of z, per standard deviation of each covariate): Gaussian
+        posterior marginals (the truncation acts on z, not on beta)."""
+        from scipy.stats import norm
+        sd = np.sqrt(np.diag(self.coef_cov))
+        k = norm.ppf(0.5 + level / 2)
+        return self.coef_mean - k * sd, self.coef_mean, self.coef_mean + k * sd
+
+    def rate_ratio_interval(self, level=0.95):
+        """(lo, median, hi) of RR_j = r(z0 + beta_j) / r(z0): the factor by which one standard deviation of covariate j
+        multiplies the relative rate in a bin of average intensity (r(z0) = 1):  global offset: r(z) = 1 / z - c,
+        z0 = mu0;  plug-in offset: at a bin with the median offset c_m, r(z) = c_m (1 / z - 1), z0 = c_m / (1 + c_m).
+        RR is decreasing in beta_j; inf where z0 + beta_j <= 0."""
+        lo, mid, hi = self.coef_interval(level)
+        if self.offset == "plugin":
+            c, g = self.c_typical, self.c_typical
+            z0 = c / (1 + c)
+        else:
+            c, g, z0 = self.c, 1.0, self.mu0
+        rr = lambda b: np.where(z0 + b > 0, g / np.maximum(z0 + b, 1e-300) - c, np.inf)
+        return rr(hi), rr(mid), rr(lo)
 
     def marginals(self):
-        """z_k ≈ N(a_k^T m, Var z_k) before truncation to (0, 1/c]."""
+        """z_k ≈ N(a_k^T m, Var z_k) before truncation to (0, z_hi]  (z_hi = 1/c, or 1 with the plug-in offset)."""
         return self.At @ self.m, self.z_var
 
     def z_quantile(self, p):
-        """Quantile p of z_k under N(mean_k, var_k) truncated to (0, 1/c]  (closed form)."""
+        """Quantile p of z_k under N(mean_k, var_k) truncated to (0, z_hi]  (closed form; z_hi = 1/c, or 1 with the
+        plug-in offset)."""
         mean, var = self.marginals()
         sd = np.sqrt(var)
+        z_max = self.z_hi()
         Fa = ndtr(-mean / sd)
-        Fb = ndtr((1 / self.c - mean) / sd) if self.c > 0 else np.ones_like(mean)
+        Fb = ndtr((z_max - mean) / sd) if np.isfinite(z_max) else np.ones_like(mean)
         z = mean + sd * ndtri(np.clip(Fa + p * (Fb - Fa), 1e-15, 1 - 1e-15))
-        z_max = 1 / self.c if self.c > 0 else np.inf
         return np.clip(z, 1e-12, z_max)
 
     def rate_interval(self, level=0.95):
-        """(lo, median, hi) of r_k = 1 / z_k - c, from the truncated marginal of z_k."""
+        """(lo, median, hi) of r_k = link(z_k), from the truncated marginal of z_k."""
         a = (1 - level) / 2
         z_lo, z_med, z_hi = (self.z_quantile(p) for p in (a, 0.5, 1 - a))
         return tuple(self._unflatten(v) for v in (self.link(z_hi), self.link(z_med), self.link(z_lo)))

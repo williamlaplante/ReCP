@@ -64,4 +64,4 @@ if __name__ == "__main__":
                     print(f"{method} over budget at {n}x{n} ({truth}): not run on larger grids", flush=True)
 
     runs, summary = save(rows, "exp1b", keys)
-    print(summary[keys + ["method", "time_compute", "RMSE", "NLPD", "coverage"]].round(3).to_string(index=False))
+    print(summary[keys + ["method", "time_compute", "RMSE_r", "RMSE", "NLPD", "coverage"]].round(3).to_string(index=False))

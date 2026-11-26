@@ -5,7 +5,6 @@ get_data.R; species marks dropped).
 Same protocol, scores and helpers as exp2a.py (bei); three grids of 32 x 32, 64 x 64 and 128 x 128 bins.
 
 Outputs, in experiments/E2/output/:  exp2b_full.csv, exp2b_cv_runs.csv, exp2b_cv_summary.csv, maps_lansing_<n1>.npz.
-(The clmfires results that used to be exp2b are kept in output/archive_clmfires/.)
 
 Run:  python experiments/E2/exp2b.py              (after get_data.R)
       python experiments/E2/exp2b.py --only DFD-CP    reruns DFD-CP only, keeping the other methods' results.

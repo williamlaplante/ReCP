@@ -1,18 +1,22 @@
-# paper is kept out of this repo
+# Old code, notes and scratch, kept locally only
+archive/
+
+# The paper itself lives on Overleaf
 paper/
 
 # Python
 __pycache__/
 *.pyc
 
-# scratch
-nohup.out
-claude-tests/
-
 # macOS
 .DS_Store
-Claude outputs/
-rerun_logs/
 
-# BCI data (downloaded by hand from Dryad; see experiments/E3/get_data.R)
+# Data downloaded by hand (see experiments/E3/get_data.R and experiments/E5/prepare.py)
 experiments/E3/data/
+experiments/E5/data/
+
+# Per-bin maps are large and can be regenerated; keep only those the figures need
+*.npz
+!experiments/E2/output/maps_*.npz
+!experiments/E3/output/exp3_hybapr_1000x500_maps.npz
+!experiments/E3/output/exp3_faraoc_1000x500_maps.npz

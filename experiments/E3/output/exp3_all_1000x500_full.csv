@@ -1,3 +1,0 @@
-pattern,n1,n2,K,events,method,status,time_compute,time_total,range,sigma,c,version,range0,sigma0,nit_plugin,nfev_plugin,range_plugin,sigma_plugin,nit_pred,nfev_pred,stop_plugin,stop_pred
-all,1000,500,500000,222461,R-INLA (eb),timeout,,,,,,,,,,,,,,,,
-all,1000,500,500000,222461,DFD-CP,ok,280.3633291721344,280.3633291721344,0.008522067090531242,0.10239604084256361,0.9499278014863748,v3.3,0.05,0.5,3.0,6.0,0.06493242680159367,0.40889854181898283,12.0,24.0,CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH,CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH

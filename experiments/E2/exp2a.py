@@ -1,5 +1,5 @@
 """Experiment 2a: DFD-CP and R-INLA on the bei point pattern (no truth), scored on held-out counts.
-(Experiment 2b, exp2b.py, runs the same protocol on clmfires and uses the helpers here.)
+(exp2b.py and exp2c.py run the same protocol on lansing and gorillas, with the helpers here.)
 
 bei: Beilschmiedia pendula trees, Barro Colorado Island, 1000 x 500 m (spatstat.data, exported by get_data.R).
 Binned at three resolutions (n1 square bins along the longer side; bins outside the window are masked).
@@ -43,9 +43,11 @@ from inference import DFDCP, RINLA
 n_cv = 10                                                       # outer thinning splits
 q_out = 0.8                                                     # fraction kept for fitting
 budget = 600.0                                                  # seconds per fit
+TIME_OUTLIER = 5.0                                              # a fit > 5x the median time of the others: stalled
 
 methods = ["DFD-CP", "R-INLA (eb)", "R-INLA (auto)"]
-keys = {"DFD-CP": "dfd", "R-INLA (eb)": "inla_eb", "R-INLA (auto)": "inla_auto"}   # names in the map files
+EXTRA = ["SVGP"]                                                # run only on request:  --only SVGP  (16 Nov 2026)
+keys = {"DFD-CP": "dfd", "R-INLA (eb)": "inla_eb", "R-INLA (auto)": "inla_auto", "SVGP": "svgp"}   # names in the map files
 
 DATA, OUT = os.path.join(HERE, "data"), os.path.join(HERE, "output")
 METRICS = ["log_score", "pred_coverage", "sq_err", "time_compute", "time_total"] + [f"pit{i}" for i in range(10)]
@@ -63,9 +65,18 @@ def load(name, n1):
 
 def fit(method, bins, basis, y, seed):
     """Fit one method; return it and its timings / hyperparameters (as in E1)."""
+    if method == "SVGP":                                        # inference/svgp.py (needs gpytorch); 32 x 32 inducing points
+        from inference.svgp import SVGP
+        try:
+            f = SVGP(bins, seed=seed, timeout=budget).fit(y)
+        except TimeoutError:
+            raise subprocess.TimeoutExpired("SVGP", budget)
+        return f, dict(time_compute=f.t_fit, time_total=f.t_fit, range=f.range, sigma=f.sigma, n_iter=f.n_iter,
+                       converged=f.converged, hit_budget=f.hit_budget, n_inducing=f.n_inducing)
     if method == "DFD-CP":
         f = DFDCP(basis, bins, seed=seed).fit(y, sigma0=(0.5, 2.0))   # two starting values of sigma (real data: several optima)
-        return f, dict(time_compute=f.t_fit, time_total=f.t_fit, range=f.range, sigma=f.sigma, c=f.c, version=f.version)
+        return f, dict(time_compute=f.t_fit, time_total=f.t_fit, range=f.range, sigma=f.sigma, c=f.c_typical, version=f.version,
+                       at_bound=f.at_bound)
     f = RINLA(bins, n_nodes=basis.shape, int_strategy="eb" if "eb" in method else "auto", timeout=budget).fit(y)
     return f, dict(time_compute=f.t_run, time_total=f.t_total,
                    range=f.hyper.loc["Range for s", "mean"], sigma=f.hyper.loc["Stdev for s", "mean"])
@@ -96,22 +107,51 @@ def attempt(row, method, bins, basis, y, seed):
     return None, row
 
 
+def flag_time_outliers(runs, keys):
+    """time_outlier: a fit whose compute time exceeds TIME_OUTLIER times the median of the other fits of the same method
+    on the same grid.  Such fits stalled (the machine slept or throttled: both methods show them, at random splits); their
+    scores are kept, but their times are left out of the summaries."""
+    runs = runs.copy()
+    runs["time_outlier"] = False
+    ok = runs["status"] == "ok"
+    for _, idx in runs[ok].groupby(keys).groups.items():
+        t = runs.loc[idx, "time_compute"]
+        for i in idx:
+            others = t.drop(i)
+            if len(others) and t[i] > TIME_OUTLIER * others.median():
+                runs.loc[i, "time_outlier"] = True
+    return runs
+
+
 def save(tag, full, cv):
     pd.DataFrame(full).to_csv(os.path.join(OUT, f"{tag}_full.csv"), index=False)
     runs = pd.DataFrame(cv)
+    keys = ["dataset", "n1", "n2", "K_inside", "events", "method"]
+    if "status" in runs and (runs["status"] == "ok").any():
+        runs = flag_time_outliers(runs, keys)
     runs.to_csv(os.path.join(OUT, f"{tag}_cv_runs.csv"), index=False)
     if "status" in runs and (runs["status"] == "ok").any():
-        ok = runs[runs["status"] == "ok"]
-        g = ok.groupby(["dataset", "n1", "n2", "K_inside", "events", "method"], sort=False)[[c for c in METRICS if c in ok]]
-        summary = g.mean().join(g.std() / np.sqrt(g.count()), rsuffix="_se").join(g.size().rename("n_splits")).reset_index()
+        ok = runs[runs["status"] == "ok"].copy()
+        ok.loc[ok["time_outlier"], ["time_compute", "time_total"]] = np.nan          # times of stalled fits: not used
+        g = ok.groupby(keys, sort=False)[[c for c in METRICS if c in ok]]
+        summary = g.mean().join(g.std() / np.sqrt(g.count()), rsuffix="_se").join(g.size().rename("n_splits"))
+        summary = summary.join(ok.groupby(keys, sort=False)["time_outlier"].sum().rename("n_time_outliers")).reset_index()
         summary.to_csv(os.path.join(OUT, f"{tag}_cv_summary.csv"), index=False)
 
 
 def run(tag, name, resolutions):
     """The whole protocol on one dataset.  --only <method> ...: rerun those methods, keeping the others' results."""
     ap = argparse.ArgumentParser()
-    ap.add_argument("--only", nargs="+", choices=methods, help="methods to (re)run; the other methods' results are kept")
+    ap.add_argument("--only", nargs="+", choices=methods + EXTRA, help="methods to (re)run; the other methods' results are kept")
+    ap.add_argument("--res", nargs="+", type=int, help="only these resolutions (bins along the longer side)")
+    ap.add_argument("--budget", type=float, help=f"seconds per fit (default {budget:.0f})")
+    ap.add_argument("--no-full", action="store_true", help="skip the full-data fits (maps); thinning splits only")
+    ap.add_argument("--splits", type=int, help=f"number of thinning splits (default {n_cv}; the first ones, same seeds)")
     args = ap.parse_args()
+    if args.budget:
+        globals()["budget"] = args.budget                       # read by fit() and the over-budget check
+    if args.res:
+        resolutions = [n for n in resolutions if n in args.res]
     os.makedirs(OUT, exist_ok=True)
     todo = list(args.only or methods)
     if shutil.which("Rscript") is None:
@@ -125,7 +165,8 @@ def run(tag, name, resolutions):
             path = os.path.join(OUT, f"{tag}_{f}.csv")
             if os.path.exists(path):
                 old = pd.read_csv(path)
-                lst += old[~old["method"].isin(todo)].to_dict("records")
+                rerun = old["method"].isin(todo) & (old["n1"].isin(resolutions) if args.res else True)
+                lst += old[~rerun].to_dict("records")
 
     # Warm-up (first call pays disk / library loading), not recorded
     y, bins, basis = load(name, 20)
@@ -145,7 +186,7 @@ def run(tag, name, resolutions):
         maps.update(n1=bins.n1, n2=bins.n2, extent=np.array(bins.extent), frac=bins.frac, y=y)
         for method in todo:
             row = {**info, "method": method}
-            if method not in active:
+            if method not in active or args.no_full:
                 full.append({**row, "status": "skipped"})
                 continue
             f, row = attempt(row, method, bins, basis, y, 0)
@@ -159,7 +200,7 @@ def run(tag, name, resolutions):
 
         # Thinning cross-validation
         scale = (1 - q_out) / q_out
-        for split in range(n_cv):
+        for split in range(args.splits or n_cv):
             rng = np.random.default_rng(10_000 + split)
             y_fit = rng.binomial(y.astype(int), q_out).astype(float)
             y_eval = y - y_fit

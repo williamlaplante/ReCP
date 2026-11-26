@@ -1,4 +1,4 @@
-"""Experiment 3: DFD-CP and R-INLA on the full Barro Colorado Island (BCI) 50-ha plot, on fine grids.
+"""Experiment 3 (v10: maps and marginals of every fit saved, splits included): DFD-CP and R-INLA on the full Barro Colorado Island (BCI) 50-ha plot, on fine grids.
 
 Data: all live trees (or one species) of census 6 (2005-06) of the BCI plot (Condit et al. 2019, doi:10.15146/5xcp-0d46),
 1000 x 500 m, converted by get_data.R.  This is the plot and census of Sorbye et al. (2019, JRSS C), who fitted
@@ -15,19 +15,26 @@ as it exceeded the budget already at 384 x 384 bins (exp1b).  Each fit has a tim
 a method whose full fit exceeds it is not run on the splits.
 DFD-CP's tuning starts at a range of --range0 metres (default 50 m) instead of its default (0.2 x the diameter of the
 region, about 224 m here): from the default start, L-BFGS-B stops at a poorer local optimum of the tuning objective
-(range about 140 m), while starts from 5 to 140 m all reach the better one (range about 9.5 m; claude-tests/test29).
+(range about 140 m), while starts from 5 to 140 m all reach the better one (range about 9.5 m).
 Its standard deviation starts at --sigma0 (default one start, 0.5, the default of DFD-CP; E2 also starts at 2).
 
 Outputs, in experiments/E3/output/ (rewritten after every fit, so partial runs are kept), <tag> = exp3_<pattern>_<n1>x<n2>:
     <tag>_full.csv          one row per method: full-data fit
     <tag>_cv_runs.csv       one row per (split, method)
     <tag>_cv_summary.csv    mean and standard error over splits
-    <tag>_maps.npz          full-fit maps (counts, and lo / median / hi per method)
+    <tag>_maps.npz          full-fit maps: counts y; per method <key>_lo / _med / _hi (95% interval and median of the
+                            relative rate) and <key>_mean / _var (posterior marginals: of z for DFD-CP, with <key>_c its
+                            offset; of eta = log relative rate for R-INLA), from which any other summary can be computed
+    <tag>_split_maps.npz    the same for every thinning-split fit, as float32: <key>_s<split>_med / _mean / _var
+                            (and <key>_s<split>_c), so that no fit has to be rerun to draw it
 
 Run (from the repo root, after Rscript experiments/E3/get_data.R):
     python experiments/E3/exp3.py --grid 500x250
     python experiments/E3/exp3.py --grid 1000x500
     python experiments/E3/exp3.py --grid 1000x500 --only DFD-CP            one method only (the other's rows are kept)
+    python experiments/E3/exp3.py --grid 1000x500 --only "R-INLA (eb)" --n_cv 0 --budget inf
+                                                                            R-INLA's full fit only, without time limit
+                                                                            (its maps; its split results are kept)
     python experiments/E3/exp3.py --grid 1000x500 --inla_timing             one R-INLA (eb) fit, without time limit, on
                                                                             thinning split 1 only (no full fit): its time
                                                                             and held-out score, comparable with DFD-CP's
@@ -105,7 +112,7 @@ def make_fit(range0_m, sigma0):
     def fit(method, bins, basis, y, seed):
         if method == "DFD-CP":
             f = DFDCP(basis, bins, seed=seed).fit(y, range0=range0_m / plot_size[0], sigma0=tuple(sigma0))
-            return f, dict(time_compute=f.t_fit, time_total=f.t_fit, range=f.range, sigma=f.sigma, c=f.c,
+            return f, dict(time_compute=f.t_fit, time_total=f.t_fit, range=f.range, sigma=f.sigma, c=f.c_typical,
                            version=f.version, range0=range0_m / plot_size[0],
                            sigma0=" ".join(f"{s:g}" for s in sigma0),
                            # optimiser steps: stage 1 (plug-in warm-up; best sigma start only) and stage 2 (predictive)
@@ -121,6 +128,26 @@ def make_fit(range0_m, sigma0):
 
 
 exp2a_fit = exp2a.fit                                           # R-INLA, and DFD-CP with the default start
+
+
+def arrays(f, method, prefix, full=True):
+    """Marginal summaries of a fit, for the map files (prefix: "<key>" or "<key>_s<split>"); a failure here is
+    reported and leaves the fit's scores intact."""
+    try:
+        return _arrays(f, method, prefix, full)
+    except Exception as err:
+        log(f"    WARNING: maps of {prefix} not saved: {err!r}")
+        return {}
+
+
+def _arrays(f, method, prefix, full):
+    lo, med, hi = (np.ravel(np.asarray(v)) for v in f.rate_interval(0.95))
+    mean, var = (np.ravel(np.asarray(v)) for v in f.marginals())
+    out = dict(med=med, mean=mean, var=var, **(dict(lo=lo, hi=hi) if full else {}))
+    out = {f"{prefix}_{k}": (v if full else v.astype(np.float32)) for k, v in out.items()}
+    if method == "DFD-CP":
+        out[f"{prefix}_c"] = np.array(f.c)
+    return out
 
 
 def save(tag, full, cv):
@@ -168,11 +195,13 @@ def main():
     if args.only:
         for lst, f in [(full, "full"), (cv, "cv_runs")]:
             path = os.path.join(OUT, f"{tag}_{f}.csv")
-            if os.path.exists(path):
+            if os.path.exists(path) and os.path.getsize(path) > 1:     # an --n_cv 0 run leaves an empty cv file
                 old = pd.read_csv(path)
-                keep = ~old["method"].isin(todo)
-                if skip_full:
-                    keep |= True if f == "full" else ~old["split"].isin(splits)
+                keep = ~old["method"].isin(todo)               # other methods' results
+                if f == "full":
+                    keep |= skip_full                          # full fits not rerun
+                else:
+                    keep |= ~old["split"].isin(splits)         # splits not rerun (e.g. --n_cv 0 keeps all of them)
                 lst += old[keep].to_dict("records")
 
     # Warm-up (first call pays disk / library loading), not recorded
@@ -204,8 +233,7 @@ def main():
         n_done += 1
         full.append(row)
         if f is not None:
-            lo, med, hi = (np.asarray(v) for v in f.rate_interval(0.95))
-            maps.update({f"{keys[method]}_lo": lo, f"{keys[method]}_med": med, f"{keys[method]}_hi": hi})
+            maps.update(arrays(f, method, keys[method]))
             if row.get("time_total", 0) <= args.budget:
                 active.append(method)
         print(f"  full fit     {method:14s}  {row['status']}" + (f"  time {row['time_compute']:7.2f}s" if f else ""), flush=True)
@@ -216,8 +244,10 @@ def main():
             n_total -= len(splits)
             log(f"{method}: full fit not within the budget, not run on the splits")
 
-    # Thinning cross-validation (same splits as E2: seeds 10000 + split)
+    # Thinning cross-validation (same splits as E2: seeds 10000 + split); maps of every split fit kept as well
     scale = (1 - q_out) / q_out
+    path_s = os.path.join(OUT, f"{tag}_split_maps.npz")
+    split_maps = dict(np.load(path_s)) if args.only and os.path.exists(path_s) else {}
     for split in splits:
         rng = np.random.default_rng(10_000 + split)
         y_fit = rng.binomial(y.astype(int), q_out).astype(float)
@@ -233,6 +263,8 @@ def main():
             n_done += 1
             if f is not None:
                 row.update(score(f, y_eval, scale, obs, split))
+                split_maps.update(arrays(f, method, f"{keys[method]}_s{split}", full=False))
+                np.savez(path_s, n1=n1, n2=n2, **{k: v for k, v in split_maps.items() if k not in ("n1", "n2")})
                 msg = f"time {row['time_compute']:7.2f}s  log score {row['log_score']:.4f}"
             else:
                 msg = row["status"]

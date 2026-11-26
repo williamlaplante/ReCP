@@ -27,14 +27,23 @@ poisson_logpmf = predictive.poisson_logpmf
 class RINLA:
     link_name = "log"
 
-    def __init__(self, bins, n_nodes, int_strategy="auto", num_threads="1:1", rscript="Rscript", timeout=None):
+    def __init__(self, bins, n_nodes, int_strategy="auto", num_threads="1:1", rscript="Rscript", timeout=None, X=None):
         """n_nodes: mesh nodes per side, an int (square grid) or (n1, n2), e.g. basis.shape.
         int_strategy: "auto" (INLA default: integrate over hyperparameters) or "eb" (plug-in hyperparameters).
         num_threads: INLA threads, e.g. "1:1" for a single-core comparison.
-        timeout: seconds; the R process and its inla child are killed after this (raises subprocess.TimeoutExpired)."""
+        timeout: seconds; the R process and its inla child are killed after this (raises subprocess.TimeoutExpired).
+        X: covariates, (K, n_cov) array, one row per bin (None: none, the model fitted before 1 Nov 2026).  They are
+        standardised over the bins inside the window, as in DFD-CP, and enter the linear predictor log-linearly:
+        coefficient j is the effect on the log intensity of one standard deviation of covariate j."""
         self.bins = bins
         self.n_nodes = (n_nodes, n_nodes) if np.isscalar(n_nodes) else tuple(n_nodes)
         self.int_strategy, self.num_threads, self.rscript, self.timeout = int_strategy, num_threads, rscript, timeout
+        self.n_cov = 0 if X is None else np.asarray(X).reshape(bins.K, -1).shape[1]
+        if self.n_cov:
+            X = np.asarray(X, dtype=float).reshape(bins.K, -1)
+            inside = np.asarray(bins.area) > 0
+            self.x_mean, self.x_sd = X[inside].mean(axis=0), X[inside].std(axis=0)
+            self.Xs = np.where(inside[:, None], (X - self.x_mean) / self.x_sd, 0.0)
 
     def fit(self, y):
         self.y = np.asarray(y)
@@ -47,8 +56,10 @@ class RINLA:
 
         with tempfile.TemporaryDirectory() as d:
             obs = np.asarray(self.e) > 0                                    # bins outside the window: missing counts
-            pd.DataFrame(dict(x=X.ravel(), y=Y.ravel(), count=np.where(obs, np.asarray(self.y, float), np.nan),
-                              E=np.where(obs, np.asarray(self.e), 1.0))).to_csv(os.path.join(d, "data.csv"), index=False)
+            cols = dict(x=X.ravel(), y=Y.ravel(), count=np.where(obs, np.asarray(self.y, float), np.nan),
+                        E=np.where(obs, np.asarray(self.e), 1.0))
+            cols.update({f"cov{j + 1}": self.Xs[:, j] for j in range(self.n_cov)})            # none without covariates
+            pd.DataFrame(cols).to_csv(os.path.join(d, "data.csv"), index=False)
             pd.DataFrame(dict(x0=[x0], x1=[x1], y0=[y0], y1=[y1], n1=[self.n_nodes[0]], n2=[self.n_nodes[1]])).to_csv(
                 os.path.join(d, "mesh.csv"), index=False)
             t0 = time.time()
@@ -59,10 +70,19 @@ class RINLA:
             self.hyper = pd.read_csv(os.path.join(d, "hyper.csv"), index_col=0)
             self.t_cpu = pd.read_csv(os.path.join(d, "cpu.csv")).iloc[0].to_dict()   # Pre, Running, Post, Total
             self.t_run = float(self.t_cpu["Running"])                          # computation only
+            if self.n_cov:                                                     # fixed effects: b0, cov1, cov2, ...
+                self.fixed = pd.read_csv(os.path.join(d, "fixed.csv"), index_col=0)
 
         self.eta_mean, self.eta_sd = np.asarray(out["mean"]), np.asarray(out["sd"])
         self.q = {0.025: np.asarray(out["q025"]), 0.5: np.asarray(out["q50"]), 0.975: np.asarray(out["q975"])}
         return self
+
+    def rate_ratio_interval(self, level=0.95):
+        """(lo, median, hi) of exp(beta_j): the factor by which one standard deviation of covariate j multiplies the
+        intensity (everywhere, under the log link).  INLA's own quantiles at 95%."""
+        assert level == 0.95, "INLA's quantiles are stored at 95% only"
+        f = self.fixed.loc[[f"cov{j + 1}" for j in range(self.n_cov)]]
+        return np.exp(f["0.025quant"].to_numpy()), np.exp(f["0.5quant"].to_numpy()), np.exp(f["0.975quant"].to_numpy())
 
     def _run(self, cmd):
         """Run cmd in its own process group, so a timeout also kills the inla binary R starts."""
