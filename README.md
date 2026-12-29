@@ -17,7 +17,7 @@ data.py          bins, windows, the bin-averaging matrix and exposures
 models.py        latent fields and count models used to simulate data
 experiments/     one folder per experiment; each script writes to its output/ folder
   E1/            simulations: exp1a (Table 1), exp1f / exp1g / exp1h (MCMC, SVGP, exact ReCP),
-                 exp1b / exp1b_nolimit / exp1b_extra (Figure 3, scaling)
+                 exp1b / exp1b_nolimit / exp1b_extra (Figure 3, scaling); exp1j (sensitivity to q)
   E2/            bei, lansing, gorillas (exp2a-c; exp2_summary.py for the table)
   E3/            Barro Colorado Island (exp3.py; exp3_summary.py)
   E4/            covariates (exp4a simulations, exp4b bei, exp4c BCI species; exp4_summary.py)
@@ -42,4 +42,7 @@ data exports. Figures are typeset with LaTeX (`pdflatex`).
 ## Running
 
 From the repository root, e.g. `python experiments/E1/exp1a.py`, then `python figures/make_figures.py`.
+
+The paper is written in terms of the intensity λ. The inference code and the saved maps use the relative rate
+r = λ / (average intensity of the data), an equivalent rescaling; the figures convert back to λ.
 Each script's docstring lists its options. Times in the paper are on one thread of an Apple M1 laptop.
