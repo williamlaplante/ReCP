@@ -46,8 +46,8 @@ budget = 600.0                                                  # seconds per fi
 TIME_OUTLIER = 5.0                                              # a fit > 5x the median time of the others: stalled
 
 methods = ["ReCP", "R-INLA (eb)", "R-INLA (auto)"]
-EXTRA = ["SVGP"]                                                # run only on request:  --only SVGP  (16 Nov 2026)
-keys = {"ReCP": "recp", "R-INLA (eb)": "inla_eb", "R-INLA (auto)": "inla_auto", "SVGP": "svgp"}   # names in the map files
+EXTRA = ["VI"]                                                  # run only on request:  --only VI
+keys = {"ReCP": "recp", "R-INLA (eb)": "inla_eb", "R-INLA (auto)": "inla_auto", "VI": "vi"}   # names in the map files
 
 DATA, OUT = os.path.join(HERE, "data"), os.path.join(HERE, "output")
 METRICS = ["log_score", "pred_coverage", "sq_err", "time_compute", "time_total"] + [f"pit{i}" for i in range(10)]
@@ -65,14 +65,14 @@ def load(name, n1):
 
 def fit(method, bins, basis, y, seed):
     """Fit one method; return it and its timings / hyperparameters (as in E1)."""
-    if method == "SVGP":                                        # inference/svgp.py (needs gpytorch); 32 x 32 inducing points
-        from inference.svgp import SVGP
+    if method == "VI":                                          # inference/vi.py (needs selinv)
+        from inference.vi import VI
         try:
-            f = SVGP(bins, seed=seed, timeout=budget).fit(y)
+            f = VI(basis, bins, timeout=budget).fit(y)
         except TimeoutError:
-            raise subprocess.TimeoutExpired("SVGP", budget)
+            raise subprocess.TimeoutExpired("VI", budget)
         return f, dict(time_compute=f.t_fit, time_total=f.t_fit, range=f.range, sigma=f.sigma, n_iter=f.n_iter,
-                       converged=f.converged, hit_budget=f.hit_budget, n_inducing=f.n_inducing)
+                       converged=f.converged, at_bound=f.at_bound)
     if method == "ReCP":
         f = ReCP(basis, bins, seed=seed).fit(y, sigma0=(0.5, 2.0))   # two starting values of sigma (real data: several optima)
         return f, dict(time_compute=f.t_fit, time_total=f.t_fit, range=f.range, sigma=f.sigma, c=f.c_typical, version=f.version,
@@ -165,6 +165,7 @@ def run(tag, name, resolutions):
             path = os.path.join(OUT, f"{tag}_{f}.csv")
             if os.path.exists(path):
                 old = pd.read_csv(path)
+                old = old[old["method"] != "SVGP"]                            # the old VI baseline
                 rerun = old["method"].isin(todo) & (old["n1"].isin(resolutions) if args.res else True)
                 lst += old[~rerun].to_dict("records")
 

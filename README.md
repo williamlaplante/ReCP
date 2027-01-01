@@ -10,13 +10,13 @@ inference/       methods
   rinla/           R-INLA baseline (LGCP), run through Rscript
   mcmc.py          exact LGCP posterior by HMC
   mcmc_recp.py     exact ReCP posterior (Poisson likelihood) by HMC
-  svgp.py          SVGP baseline (LGCP)
+  vi.py            VI baseline: Gaussian variational inference for the LGCP, same SPDE prior
   predictive.py    predictive distribution of held-out counts
 basis.py         SPDE (Matérn) basis and prior precision
 data.py          bins, windows, the bin-averaging matrix and exposures
 models.py        latent fields and count models used to simulate data
 experiments/     one folder per experiment; each script writes to its output/ folder
-  E1/            simulations: exp1a (Table 1), exp1f / exp1g / exp1h (MCMC, SVGP, exact ReCP),
+  E1/            simulations: exp1a (Table 1), exp1f / exp1g / exp1h (MCMC, VI, exact ReCP),
                  exp1b / exp1b_nolimit / exp1b_extra (Figure 3, scaling); exp1j (sensitivity to q)
   E2/            bei, lansing, gorillas (exp2a-c; exp2_summary.py for the table)
   E3/            Barro Colorado Island (exp3.py; exp3_summary.py)
@@ -28,7 +28,7 @@ figures/         make_figures.py: all figures of the paper
 ## Setup
 
 Python with `numpy`, `scipy`, `pandas`, `matplotlib`, `scikit-sparse` (CHOLMOD, required), `threadpoolctl`,
-and `torch` + `gpytorch` for SVGP. R with `INLA`, `spatstat.data` and `spatstat.geom` for the INLA baseline and the
+and `selinv` for VI. R with `INLA`, `spatstat.data` and `spatstat.geom` for the INLA baseline and the
 data exports. Figures are typeset with LaTeX (`pdflatex`).
 
 ## Data

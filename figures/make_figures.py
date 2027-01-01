@@ -5,8 +5,9 @@ The saved maps hold relative rates (intensity / average intensity of the data); 
     teaser_bci.pdf   Figure 1: Pombalia prunifolia on 1 m bins, trees and ReCP / R-INLA posterior medians (E3 outputs)
     priors.pdf       Figure 2: priors on the intensity implied by the log, reciprocal and identity links (no data)
     scaling.pdf      Figure 3: time per fit against the number of bins (E1: exp1b, exp1b_nolimit, exp1b_extra)
-    realdata.pdf     Figure 4: held-out NLPD of ReCP relative to R-INLA on every real dataset (E2, E3, E5)
+    realdata.pdf     Figure 4: held-out NLPD of ReCP minus that of R-INLA on every real dataset (E2, E3, E5)
     spatstat.pdf     appendix: bei, gorillas, lansing, events and posterior medians (E2 maps)
+    realdata_maps.pdf  appendix: Porto and DC, counts and posterior medians (E5 maps)
     bci_species.pdf  appendix: the two BCI species on 1 m bins (E3 maps)
 """
 import os
@@ -37,10 +38,10 @@ plt.rcParams.update({"font.size": 9, "axes.spines.top": False, "axes.spines.righ
 def figure_scaling(height=1.6, budget=1000.0):
     """Compute time against the number of bins, LGCP data, linear axes, one panel sized for half the page width (height
     set so that figure and caption match Table 1 beside it).  Each inference method on its own model: ReCP, R-INLA
-    (plug-in hyperparameters) and MCMC (at R-INLA's hyperparameters) on the LGCP, with a budget of 1000 s per fit
+    (plug-in hyperparameters), VI and MCMC (at R-INLA's hyperparameters) on the LGCP, with a budget of 1000 s per fit
     (17 Nov 2026); a method is shown up to the largest grid where all 5 fits finished.
     Sources: exp1b_summary.csv (ReCP, R-INLA up to 384 x 384, all under 600 s), exp1b_nolimit_runs.csv (R-INLA at
-    512 x 512, all under 1000 s), exp1b_extra_runs.csv (MCMC)."""
+    512 x 512, all under 1000 s), exp1b_extra_runs.csv (VI, MCMC)."""
     out = os.path.join(ROOT, "experiments", "E1", "output")
     b = pd.read_csv(os.path.join(out, "exp1b_summary.csv"))
     b = b[(b.truth == "lgcp") & b.method.isin(["ReCP", "R-INLA (eb)"])][["truth", "n_bins", "method", "time_compute",
@@ -52,16 +53,15 @@ def figure_scaling(height=1.6, budget=1000.0):
             continue
         e = pd.read_csv(path)
         e = e[e.truth == "lgcp"]
-        # a grid is shown if no fit there went over the budget; times averaged over the fits that finished (one SVGP
-        # fit at 32 x 32 failed numerically, not on time)
+        # a grid is shown if no fit there went over the budget; times averaged over the fits that finished
         ok = e.groupby(["n_bins", "method"]).status.apply(lambda s: not (s == "timeout").any() and (s == "ok").any())
         ok = ok[ok].index
         e = e[e.set_index(["n_bins", "method"]).index.isin(ok) & (e.status == "ok") & (e.time_compute <= budget)]
         g = e.groupby(["truth", "n_bins", "method"]).time_compute
         parts.append(pd.concat([g.mean(), g.sem().rename("time_compute_se")], axis=1).reset_index())
     b = pd.concat(parts)
-    styles = {"ReCP": (BLUE, "o", "-"), "R-INLA (eb)": (ORANGE, "s", "--"), "MCMC": (DARKRED, "D", "-.")}
-    labels = {"ReCP": "ReCP", "R-INLA (eb)": "INLA", "MCMC": "MCMC"}
+    styles = {"ReCP": (BLUE, "o", "-"), "R-INLA (eb)": (ORANGE, "s", "--"), "MCMC": (DARKRED, "D", "-."), "VI": (AQUA, "^", ":")}
+    labels = {"ReCP": "ReCP", "R-INLA (eb)": "INLA", "MCMC": "MCMC", "VI": "VI"}
     fig, ax = plt.subplots(figsize=(3.25, height))
     for method, (col, marker, ls) in styles.items():
         d = b[b.method == method].sort_values("n_bins")
@@ -164,6 +164,62 @@ def figure_spatstat(names=SPATSTAT_MAIN, fname="spatstat.pdf", log=False):
     fig.savefig(os.path.join(OUT, fname), bbox_inches="tight", dpi=300, backend="pgf")
 
 
+E5_ROWS = [("porto_all", 256, "Porto pick-ups"), ("dc_theft", 128, "DC thefts"), ("dc_robbery", 128, "DC robberies")]
+
+
+def figure_realdata_maps(rows=E5_ROWS):
+    """Appendix: Porto and Washington DC (E5) on their finest grids.  For each, the observed counts and the posterior
+    median of the intensity (expected events per bin) from ReCP and R-INLA (plug-in), fitted on all the counts, on a
+    logarithmic colour scale shared within each row (from the 1st percentile of both maps, at least 0.01, to their
+    99.9th percentile; counts of zero take the lightest colour)."""
+    from matplotlib.colors import LinearSegmentedColormap, LogNorm
+    from matplotlib.ticker import FixedLocator
+    cmap = LinearSegmentedColormap.from_list("seq", MAP_COLOURS + ["#0d2f57"])   # darker end: the counts are very skewed
+    cmap.set_bad("white")
+    E5 = os.path.join(ROOT, "experiments", "E5")
+    maps = [np.load(os.path.join(E5, "output", f"maps_{name}_{n}.npz")) for name, n, _ in rows]
+    aspect = [(m["extent"][3] - m["extent"][2]) / (m["extent"][1] - m["extent"][0]) for m in maps]
+    fig = plt.figure(figsize=(6.8, 0.25 + 2.1 * sum(aspect)))
+    gs = fig.add_gridspec(len(rows), 4, height_ratios=aspect, width_ratios=[1, 1, 1, 0.05], wspace=0.06, hspace=0.1)
+    for i, ((name, n, label), m) in enumerate(zip(rows, maps)):
+        n1, n2 = int(m["n1"]), int(m["n2"])
+        x0, x1, y0, y1 = m["extent"]
+        outside = (m["frac"] == 0).reshape(n1, n2)
+        per_bin = m["y"].sum() / m["frac"].sum()      # average intensity: events per whole bin inside the window
+        both = np.r_[m["recp_med"], m["inla_eb_med"]][np.r_[~outside.ravel(), ~outside.ravel()]] * per_bin
+        lo, hi = np.quantile(both, [0.01, 0.999])
+        norm_ = LogNorm(max(lo, 1e-2), hi)
+        img = lambda v: np.ma.masked_where(outside, np.maximum(np.asarray(v).reshape(n1, n2), norm_.vmin)).T
+        w = pd.read_csv(os.path.join(E5, "data", f"{name}_window.csv"))
+        rings = [g[["x", "y"]].to_numpy() for _, g in w.groupby("ring")]
+        ref = np.concatenate(rings)
+        origin, scale = ref.min(axis=0), (ref.max(axis=0) - ref.min(axis=0)).max()
+        panels = [("counts", m["y"]), ("ReCP", per_bin * m["recp_med"]), ("INLA", per_bin * m["inla_eb_med"])]
+        for j, (title, v) in enumerate(panels):
+            ax = fig.add_subplot(gs[i, j])
+            im = ax.imshow(img(v), origin="lower", extent=(x0, x1, y0, y1), cmap=cmap, norm=norm_,
+                           interpolation="nearest", rasterized=True)
+            for r in rings:                                                                   # outline of the region
+                rr = (np.vstack([r, r[:1]]) - origin) / scale
+                ax.plot(rr[:, 0], rr[:, 1], color="#888", lw=0.5)
+            ax.set_xlim(x0, x1)
+            ax.set_ylim(y0, y1)
+            ax.set_aspect("equal")
+            ax.set_xticks([])
+            ax.set_yticks([])
+            for sp_ in ax.spines.values():
+                sp_.set_visible(False)
+            if j == 0:
+                ax.set_ylabel(f"{label}\n({thousands(m['y'].sum())})", fontsize=8)
+            if i == 0:
+                ax.set_title(title, fontsize=9)
+        cb = map_colorbar(fig, im, fig.add_subplot(gs[i, 3]), "events per bin")
+        ticks = [t for t in (0.01, 0.1, 1, 10, 100, 1000) if norm_.vmin <= t <= norm_.vmax]   # powers of ten only
+        cb.ax.yaxis.set_major_locator(FixedLocator(ticks))
+        cb.ax.set_yticklabels([f"${t:g}$" for t in ticks])
+    fig.savefig(os.path.join(OUT, "realdata_maps.pdf"), bbox_inches="tight", dpi=300, backend="pgf")
+
+
 def thousands(v):
     """v rounded to an integer, with LaTeX thousands separators: 4302.1 -> 4{,}302."""
     return f"{v:,.0f}".replace(",", "{,}")
@@ -263,9 +319,9 @@ def figure_priors(xmax=8.0):
               ("identity", p1["identity"][0], dict(color=DARKRED, ls=":"))]
     r = np.concatenate([np.linspace(-1, -1e-9, 50), np.linspace(0, xmax, 4001)])
     r_tail = np.linspace(1e-3, 20, 2001)
-    fig, ax = plt.subplots(figsize=(3.25, 2.6))
+    fig, ax = plt.subplots(figsize=(3.25, 2.0))
     ax.axvspan(-1, 0, color="0.92", lw=0, zorder=0)
-    ins = ax.inset_axes([0.52, 0.17, 0.45, 0.33])
+    ins = ax.inset_axes([0.52, 0.14, 0.45, 0.30])
     for label, dens, style in curves:
         p = np.zeros_like(r)
         p[r >= 0] = dens(r[r >= 0])
@@ -276,7 +332,8 @@ def figure_priors(xmax=8.0):
     ax.set_xlabel(r"intensity $\lambda(\mathbf{x})$")
     ax.set_ylabel("prior density")
     ax.set_yticks(np.arange(0, 0.81, 0.2))
-    ax.legend(frameon=False, fontsize=9, loc="upper right", handlelength=2.4, borderaxespad=0.2)
+    ax.legend(frameon=False, fontsize=8, loc="upper right", handlelength=2.4, borderaxespad=0.0,
+              labelspacing=0.2)
     ins.set_yscale("log")
     ins.set_xlim(0, 20)
     ins.set_ylim(1e-4, 1.5)
@@ -380,8 +437,8 @@ REALDATA = [  # (label, family colour, marker, cv-runs file relative to experime
 
 
 def realdata_gaps():
-    """Per dataset and grid: average events per bin, and the held-out NLPD of ReCP minus that of R-INLA (plug-in), as
-    a percentage of R-INLA's, paired by thinning split: mean and standard error over the splits."""
+    """Per dataset and grid: average events per bin, and the held-out NLPD of ReCP minus that of R-INLA (plug-in),
+    paired by thinning split: mean and standard error over the splits."""
     rows = []
     for label, colour, marker, rel in REALDATA:
         d = pd.read_csv(os.path.join(ROOT, "experiments", rel))
@@ -389,18 +446,19 @@ def realdata_gaps():
         K = "K_inside" if "K_inside" in d else "K"
         for n1, g in d.groupby("n1"):
             nl = g.pivot(index="split", columns="method", values="nlpd")
-            gap = 100 * (nl["ReCP"] - nl["R-INLA (eb)"]) / nl["R-INLA (eb)"]
+            gap = nl["ReCP"] - nl["R-INLA (eb)"]
             rows.append(dict(label=label, colour=colour, marker=marker, n1=n1, ev=g["events"].iloc[0] / g[K].iloc[0],
                              gap=gap.mean(), se=gap.std(ddof=1) / np.sqrt(gap.count()), n=gap.count()))
     return pd.DataFrame(rows)
 
 
 def figure_realdata():
-    """Section 4.4: held-out NLPD of ReCP relative to R-INLA (plug-in) on every real dataset and grid, against the
+    """Section 4.4: held-out NLPD of ReCP minus that of R-INLA (plug-in) on every real dataset and grid, against the
     average number of events per bin: mean over the 10 thinning splits with 95% intervals (paired by split).  Below
-    zero, ReCP predicts better.  Grids of one dataset are joined by a line."""
+    zero, ReCP predicts better.  Grids of one dataset are joined by a line.  The differences span two orders of
+    magnitude and take both signs, so the vertical axis is symmetric logarithmic, linear within +-0.001."""
     t = realdata_gaps()
-    fig, ax = plt.subplots(figsize=(3.25, 2.45))
+    fig, ax = plt.subplots(figsize=(3.25, 1.85))
     ax.axhline(0, color="#888", lw=0.8, ls="--", zorder=1)
     for label, g in t.groupby("label", sort=False):
         g = g.sort_values("ev")
@@ -411,15 +469,20 @@ def figure_realdata():
     ax.set_xscale("log")
     ax.set_xlim(0.04, 3000)                                              # room on the right for the two labels
     ax.set_xlabel("events per bin (average)", fontsize=8)
-    ax.set_ylabel(r"NLPD of ReCP vs INLA (\%)", fontsize=8)
+    ax.set_yscale("symlog", linthresh=1e-3)
+    ax.set_ylim(-0.06, 0.012)
+    ax.set_yticks([-1e-2, -1e-3, 0, 1e-3, 1e-2])
+    ax.set_yticklabels([r"$-0.01$", r"$-0.001$", r"$0$", r"$0.001$", r"$0.01$"])
+    ax.minorticks_off()
+    ax.set_ylabel("NLPD difference\n" + r"(ReCP $-$ INLA)", fontsize=8)
     ax.tick_params(labelsize=8)
     ax.grid(True, axis="y")
     # just above and below the zero line, at the right (x in axes coordinates, y in data coordinates)
     for label, va, dy in [(r"INLA better $\uparrow$", "bottom", 2.5), (r"ReCP better $\downarrow$", "top", -2.5)]:
         ax.annotate(label, xy=(0.99, 0), xycoords=ax.get_yaxis_transform(), xytext=(0, dy), textcoords="offset points",
                     ha="right", va=va, fontsize=7, color="#555")
-    ax.legend(fontsize=7, ncol=4, loc="upper center", bbox_to_anchor=(0.45, -0.24), frameon=False, handletextpad=0.2,
-              columnspacing=0.8)
+    ax.legend(fontsize=7, ncol=4, loc="upper center", bbox_to_anchor=(0.45, -0.3), frameon=False, handletextpad=0.2,
+              columnspacing=0.8, labelspacing=0.25)
     fig.savefig(os.path.join(OUT, "realdata.pdf"), bbox_inches="tight", pad_inches=0.02, backend="pgf")
     return t
 
@@ -431,4 +494,5 @@ if __name__ == "__main__":
     figure_scaling()
     figure_realdata()
     figure_spatstat()
+    figure_realdata_maps()
     figure_bci_species()
